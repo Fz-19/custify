@@ -1,0 +1,32 @@
+/* CUSTIFY — tokens do design system. Mude cores, espaços e tipografia SÓ aqui. */
+@font-face { font-family: 'DM Sans'; src: url('../../assets/fonts/DMSans-Variable.woff') format('woff'); font-weight: 100 1000; font-style: normal; font-display: swap; }
+
+:root {
+  /* Marca */
+  --navy-950: #040c18; --navy-900: #071426; --navy-800: #0b1d34; --navy-700: #10294a; --navy-600: #173a63; --navy-500: #24507f;
+  --blue-300: #7eb1e8; --blue-200: #b7d4f2; --blue-100: #e4eefa; --blue-50: #f2f7fd; --blue-600: #2a6cb5; --blue-700: #1d5496;
+  --cream-300: #fcf1db; --cream-200: #fdf6e7; --cream-400: #f3dfb4; --cream-700: #6d4d12;
+  --red-500: #ee2305; --red-600: #d61f04; --red-700: #b01a03; --red-100: #fde9e5; --red-50: #fff4f2;
+  --green-600: #14805a; --green-700: #0f6648; --green-100: #e2f4ec;
+  --white: #ffffff;
+  /* Neutros (levemente azulados) */
+  --gray-50: #f6f7f9; --gray-100: #eef0f4; --gray-200: #e1e5eb; --gray-300: #cdd3dc; --gray-400: #9aa4b2; --gray-500: #6b7686; --gray-600: #546071; --gray-700: #3c4757; --gray-900: #172334;
+
+  /* Papéis semânticos */
+  --bg: var(--gray-50); --surface: var(--white); --line: var(--gray-200); --line-soft: var(--gray-100);
+  --text: var(--gray-900); --text-muted: var(--gray-600); --text-faint: var(--gray-500);
+  --link: var(--blue-700); --focus: #2a6cb5;
+  --pos: var(--green-600); --neg: var(--red-700);
+
+  /* Tipografia */
+  --font-ui: 'DM Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Manrope', 'DM Sans', 'Inter', system-ui, sans-serif;
+  --fs-xs: 0.75rem; --fs-sm: 0.8125rem; --fs-md: 0.9375rem; --fs-lg: 1.0625rem; --fs-xl: 1.375rem; --fs-2xl: 1.75rem; --fs-kpi: 1.75rem;
+
+  /* Espaço, raio, sombra */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px;
+  --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-pill: 999px;
+  --shadow-1: 0 1px 2px rgba(7, 20, 38, 0.05);
+  --shadow-2: 0 10px 30px rgba(7, 20, 38, 0.14);
+  --sidebar-w: 264px; --topbar-h: 68px; --bottomnav-h: 64px; --touch: 44px;
+}

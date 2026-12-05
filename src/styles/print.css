@@ -1,0 +1,9 @@
+@media print {
+  body { background: #fff; font-size: 11pt; }
+  .sidebar, .topbar, .bottomnav, .toasts, .page-head__actions, .tabs, .toolbar, .pager, .banner--demo, .skip-link, .no-print { display: none !important; }
+  .app { display: block; } .content { padding: 0; max-width: none; }
+  .card, .kpi { box-shadow: none; break-inside: avoid; }
+  .kpi--navy, .kpi--red, .kpi--cream { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .print-head { display: block !important; }
+}
+.print-head { display: none; margin-bottom: 16px; }
