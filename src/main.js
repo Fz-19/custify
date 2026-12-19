@@ -21,12 +21,14 @@ import * as businesses from './pages/businesses.js';
 import * as settings from './pages/settings.js';
 import * as operation from './pages/operation.js';
 import * as receipts from './pages/receipts.js';
+import * as today from './pages/today.js';
+import * as dailySummary from './pages/daily-summary.js';
 
 const NAV = [
-  ['painel', 'Painel', 'home'], ['vendas', 'Vendas', 'cart'], ['produtos', 'Produtos', 'box'], ['ingredientes', 'Ingredientes', 'layers'], ['estoque', 'Estoque', 'truck'],
+  ['hoje', 'Vendas do dia', 'clock'], ['resumo-dia', 'Resumo do dia', 'calendar'], ['painel', 'Painel', 'home'], ['vendas', 'Vendas', 'cart'], ['produtos', 'Produtos', 'box'], ['ingredientes', 'Ingredientes', 'layers'], ['estoque', 'Estoque', 'truck'],
   ['despesas', 'Despesas', 'receipt'], ['canais', 'Canais e taxas', 'percent'], ['operacao', 'Equipe e entregas', 'users'], ['comprovantes', 'Comprovantes', 'file'], ['relatorios', 'Relatórios', 'chart'], ['deliverys', 'Meus deliverys', 'store'], ['configuracoes', 'Configurações', 'sliders'],
 ];
-const PAGES = { painel: dashboard, vendas: sales, produtos: products, ingredientes: ingredients, estoque: inventory, despesas: expenses, canais: channels, operacao: operation, comprovantes: receipts, relatorios: reports, deliverys: businesses, configuracoes: settings };
+const PAGES = { hoje: today, 'resumo-dia': dailySummary, painel: dashboard, vendas: sales, produtos: products, ingredientes: ingredients, estoque: inventory, despesas: expenses, canais: channels, operacao: operation, comprovantes: receipts, relatorios: reports, deliverys: businesses, configuracoes: settings };
 const PUBLIC = { entrar: auth.login, cadastro: auth.signup, 'recuperar-senha': auth.reset };
 const ui = { menu: null };
 export const session = { get signedIn() { try { return sessionStorage.getItem('custify.demo.session') === '1'; } catch { return false; } }, set signedIn(v) { try { v ? sessionStorage.setItem('custify.demo.session', '1') : sessionStorage.removeItem('custify.demo.session'); } catch { /* ignora */ } } };
@@ -78,8 +80,8 @@ function topbar() {
     </div>`;
 }
 function bottomnav(cur) {
-  const items = [['painel', 'Painel', 'home'], ['vendas', 'Vendas', 'cart'], ['despesas', 'Despesas', 'receipt'], ['relatorios', 'Relatórios', 'chart']];
-  return html`${items.map(([k, l, ico]) => html`<a href="#/${k}" ${cur === k ? raw('aria-current="page"') : ''}>${icon(ico, { size: 22 })}<span>${l}</span></a>`)}<button type="button" data-action="more" ${['produtos', 'ingredientes', 'estoque', 'canais', 'operacao', 'comprovantes', 'deliverys', 'configuracoes'].includes(cur) ? raw('aria-current="page"') : ''}>${icon('more', { size: 22 })}<span>Mais</span></button>`;
+  const items = [['hoje', 'Hoje', 'clock'], ['painel', 'Painel', 'home'], ['vendas', 'Vendas', 'cart'], ['despesas', 'Despesas', 'receipt']];
+  return html`${items.map(([k, l, ico]) => html`<a href="#/${k}" ${cur === k ? raw('aria-current="page"') : ''}>${icon(ico, { size: 22 })}<span>${l}</span></a>`)}<button type="button" data-action="more" ${['resumo-dia', 'relatorios', 'produtos', 'ingredientes', 'estoque', 'canais', 'operacao', 'comprovantes', 'deliverys', 'configuracoes'].includes(cur) ? raw('aria-current="page"') : ''}>${icon('more', { size: 22 })}<span>Mais</span></button>`;
 }
 function pageBody(mod, sub) {
   if (state.demoState === 'carregando') return loadingState();
@@ -91,7 +93,7 @@ function pageBody(mod, sub) {
 let lastRoute = '';
 export function render() {
   const { name, sub } = parseRoute(); const y = window.scrollY;
-  if (!name) { return go(session.signedIn ? 'painel' : 'entrar'); }
+  if (!name) { return go(session.signedIn ? (state.activeBusinessId === 'all' ? 'painel' : 'hoje') : 'entrar'); }
   if (PUBLIC[name]) { app.innerHTML = String(PUBLIC[name]()); document.title = 'Custify | Gestão inteligente de delivery'; return afterRender(name, y); }
   if (!session.signedIn) return go('entrar');
   if (name === 'comecar') { app.innerHTML = String(onboarding.render(sub)); document.title = 'Primeiros passos | Custify'; return afterRender(name, y); }
@@ -117,10 +119,10 @@ actions['close-dialog'] = (el) => closeDialog(el);
 actions.retry = () => { state.demoState = null; emit(); toast('Tela recarregada.', 'info'); };
 actions['clear-demo-state'] = () => { state.demoState = null; emit(); };
 actions.menu = (el, e) => { const m = el.dataset.menu; ui.menu = ui.menu === m ? null : m; renderTopbar(); e.stopPropagation(); };
-actions['set-business'] = (el) => { ui.menu = null; setActiveBusiness(el.dataset.id); };
+actions['set-business'] = (el) => { ui.menu = null; setActiveBusiness(el.dataset.id); if (el.dataset.id !== 'all') go('hoje'); };
 actions.logout = () => { session.signedIn = false; ui.menu = null; go('entrar'); toast('Você saiu da demonstração.', 'info'); };
 actions.more = () => {
-  const items = NAV.filter(([k]) => !['painel', 'vendas', 'despesas', 'relatorios'].includes(k));
+  const items = NAV.filter(([k]) => !['hoje', 'painel', 'vendas', 'despesas'].includes(k));
   const dlg = openDialog({ title: 'Mais opções', body: html`<nav class="list" aria-label="Mais opções">${items.map(([k, l, ico]) => html`<a class="menu__item" href="#/${k}" data-action="close-dialog">${icon(ico, { size: 20 })}${l}</a>`)}<a class="menu__item" href="#/configuracoes/ajuda" data-action="close-dialog">${icon('help', { size: 20 })}Ajuda</a><button class="menu__item" data-action="logout">${icon('logout', { size: 20 })}Sair</button></nav>` });
   dlg.addEventListener('click', (e) => { if (e.target.closest('a,button[data-action="logout"]')) dlg.close(); });
 };

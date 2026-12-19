@@ -7,7 +7,7 @@ const SHELL = ['./', './index.html', './manifest.webmanifest',
   './src/main.js', './src/store.js', './src/data/demo.js',
   './src/lib/image.js', './src/ui/logo.js', './src/lib/money.js', './src/lib/units.js', './src/lib/dates.js', './src/lib/finance.js', './src/lib/csv.js', './src/lib/validate.js', './src/lib/html.js',
   './src/ui/icons.js', './src/ui/kit.js', './src/ui/common.js', './src/ui/chart.js',
-  './src/pages/auth.js', './src/pages/onboarding.js', './src/pages/dashboard.js', './src/pages/sales.js', './src/pages/products.js', './src/pages/ingredients.js', './src/pages/inventory.js', './src/pages/expenses.js', './src/pages/channels.js', './src/pages/reports.js', './src/pages/businesses.js', './src/pages/settings.js', './src/pages/operation.js', './src/pages/receipts.js'];
+  './src/pages/auth.js', './src/pages/onboarding.js', './src/pages/dashboard.js', './src/pages/sales.js', './src/pages/products.js', './src/pages/ingredients.js', './src/pages/inventory.js', './src/pages/expenses.js', './src/pages/channels.js', './src/pages/reports.js', './src/pages/businesses.js', './src/pages/settings.js', './src/pages/operation.js', './src/pages/today.js', './src/pages/daily-summary.js', './src/pages/receipts.js'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

@@ -167,7 +167,7 @@ forms.onb = (f) => {
     ops: { configured: !draft.skip[5], motoboyPerDeliveryCents: parseBRL(draft.motoboy) ?? 0, staff: staffValid() }, ingredients: validIngs(),
     product: hasProduct ? { name: draft.prod.name.trim(), category: draft.prod.category.trim(), priceCents: c.price, lines: c.recipe.lines.map((l) => ({ tmpId: l.ingredientId, qty: l.qty, unit: l.unit })), yieldQty: c.recipe.yieldQty, lossBp: c.recipe.lossBp, packagingCents: c.recipe.packagingCents } : null });
   setActiveBusiness(b.id); draft = fresh();
-  deps.go('painel'); toast(`“${b.name}” criado (apenas nesta demonstração).`);
+  deps.go('hoje'); toast(`“${b.name}” criado (apenas nesta demonstração).`);
 };
 const withCapture = (el, fn) => { const f = el.closest('form'); capture(f); fn(); rerender(); };
 actions['onb-back'] = (el) => { capture(el.closest('form')); draft.step = Math.max(1, draft.step - 1); rerender(); };

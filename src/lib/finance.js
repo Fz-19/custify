@@ -160,6 +160,37 @@ export function dayStatement({ person, date, sales, worked = true }) {
   return { dailyCents, deliveries, deliveriesCents, totalCents: dailyCents + deliveriesCents };
 }
 
+/**
+ * Resumo de um conjunto de vendas (por exemplo, as de um dia), para a tela "Resumo do dia".
+ * Vendas canceladas não entram em faturamento, taxas, custos nem pedidos: aparecem só em `cancelled`.
+ *  faturamento = bruto − descontos · líquido = faturamento − taxas · resultado = líquido − custo dos produtos − motoboy
+ * (o resultado ainda não desconta despesas fixas nem diárias da equipe).
+ */
+export function dayReport(sales) {
+  const live = sales.filter((s) => !isCancelled(s)); const cancelled = sales.filter((s) => isCancelled(s));
+  const r = { orders: live.length, cancelledCount: cancelled.length, cancelledCents: 0, grossCents: 0, discountCents: 0, revenueCents: 0, feesCents: 0, cogsCents: 0, deliveryCents: 0, deliveries: 0,
+    byChannel: {}, byPayment: {}, byHour: Array(24).fill(0), byProduct: {}, byMotoboy: {}, feesMissing: 0, costMissing: 0 };
+  for (const s of cancelled) r.cancelledCents += saleTotals({ ...s, status: 'completed' }).netRevenueCents;
+  const add = (map, key, t) => { const m = (map[key] ??= { orders: 0, revenueCents: 0, feesCents: 0 }); m.orders += 1; m.revenueCents += t.netRevenueCents; m.feesCents += t.feesCents; };
+  for (const s of live) {
+    const t = saleTotals(s);
+    r.grossCents += t.grossCents; r.discountCents += t.discountCents; r.revenueCents += t.netRevenueCents; r.feesCents += t.feesCents; r.cogsCents += t.cogsCents; r.deliveryCents += t.deliveryCents;
+    if (s.delivery) r.deliveries += 1;
+    if (!s.feesSnapshot?.configured) r.feesMissing += 1;
+    if (s.items.some((i) => i.unitCostCentsSnapshot === null || i.unitCostCentsSnapshot === undefined)) r.costMissing += 1;
+    add(r.byChannel, s.channelId, t); add(r.byPayment, s.paymentMethod, t);
+    r.byHour[Number(s.at.slice(11, 13))] += t.netRevenueCents;
+    for (const i of s.items) { const p = (r.byProduct[i.productId] ??= { name: i.name, qty: 0, revenueCents: 0 }); p.qty += i.qty; p.revenueCents += i.qty * i.unitPriceCents; }
+    if (s.delivery && s.motoboyId) { const m = (r.byMotoboy[s.motoboyId] ??= { deliveries: 0, cents: 0 }); m.deliveries += 1; m.cents += t.deliveryCents; }
+  }
+  r.liquidCents = r.revenueCents - r.feesCents;
+  r.resultCents = r.liquidCents - r.cogsCents - r.deliveryCents;
+  r.ticketCents = r.orders ? Math.round(r.revenueCents / r.orders) : 0;
+  r.ticketLiquidCents = r.orders ? Math.round(r.liquidCents / r.orders) : 0;
+  r.avgDeliveryCents = r.deliveries ? Math.round(r.deliveryCents / r.deliveries) : 0;
+  return r;
+}
+
 /* ---------- Resumo de um período ---------- */
 
 /**

@@ -315,3 +315,21 @@ test('comprovante do diarista: só a diária, e zero se não trabalhou', () => {
   assert.equal(dayStatement({ person: p, date: '2026-12-10', sales: [] }).totalCents, 8000);
   assert.equal(dayStatement({ person: p, date: '2026-12-10', sales: [], worked: false }).totalCents, 0);
 });
+
+/* ---- resumo do dia ---- */
+import { dayReport } from '../src/lib/finance.js';
+test('resumo do dia: faturamento, líquido, ticket médio e resultado', () => {
+  const a = saleBase({ id: 'a', at: '2026-12-10T12:10', channelId: 'c1', paymentMethod: 'Pix', delivery: true, deliveryCostCents: 600, motoboyId: 'm1', items: [{ productId: 'p', name: 'Pizza', qty: 2, unitPriceCents: 5000, unitCostCentsSnapshot: 1500 }], discountCents: 1000, feesSnapshot: { configured: true, amounts: { total: 900 } } });
+  const b = saleBase({ id: 'b', at: '2026-12-10T20:05', channelId: 'c2', paymentMethod: 'Dinheiro', items: [{ productId: 'p', name: 'Pizza', qty: 1, unitPriceCents: 5000, unitCostCentsSnapshot: 1500 }], feesSnapshot: { configured: false, amounts: { total: 0 } } });
+  const c = saleBase({ id: 'c', at: '2026-12-10T21:00', status: 'cancelled' });
+  const r = dayReport([a, b, c]);
+  assert.equal(r.orders, 2); assert.equal(r.cancelledCount, 1);
+  assert.equal(r.revenueCents, 9000 + 5000); // (10000−1000) + 5000
+  assert.equal(r.feesCents, 900); assert.equal(r.liquidCents, 13100);
+  assert.equal(r.cogsCents, 4500); assert.equal(r.deliveryCents, 600);
+  assert.equal(r.resultCents, 13100 - 4500 - 600);
+  assert.equal(r.ticketCents, 7000); assert.equal(r.ticketLiquidCents, 6550);
+  assert.equal(r.deliveries, 1); assert.equal(r.avgDeliveryCents, 600);
+  assert.equal(r.byProduct.p.qty, 3); assert.equal(r.byHour[12], 9000); assert.equal(r.byHour[20], 5000);
+  assert.equal(r.byMotoboy.m1.deliveries, 1); assert.equal(r.feesMissing, 1);
+});
