@@ -19,12 +19,13 @@ import * as channels from './pages/channels.js';
 import * as reports from './pages/reports.js';
 import * as businesses from './pages/businesses.js';
 import * as settings from './pages/settings.js';
+import * as operation from './pages/operation.js';
 
 const NAV = [
   ['painel', 'Painel', 'home'], ['vendas', 'Vendas', 'cart'], ['produtos', 'Produtos', 'box'], ['ingredientes', 'Ingredientes', 'layers'], ['estoque', 'Estoque', 'truck'],
-  ['despesas', 'Despesas', 'receipt'], ['canais', 'Canais e taxas', 'percent'], ['relatorios', 'Relatórios', 'chart'], ['deliverys', 'Meus deliverys', 'store'], ['configuracoes', 'Configurações', 'sliders'],
+  ['despesas', 'Despesas', 'receipt'], ['canais', 'Canais e taxas', 'percent'], ['operacao', 'Equipe e entregas', 'users'], ['relatorios', 'Relatórios', 'chart'], ['deliverys', 'Meus deliverys', 'store'], ['configuracoes', 'Configurações', 'sliders'],
 ];
-const PAGES = { painel: dashboard, vendas: sales, produtos: products, ingredientes: ingredients, estoque: inventory, despesas: expenses, canais: channels, relatorios: reports, deliverys: businesses, configuracoes: settings };
+const PAGES = { painel: dashboard, vendas: sales, produtos: products, ingredientes: ingredients, estoque: inventory, despesas: expenses, canais: channels, operacao: operation, relatorios: reports, deliverys: businesses, configuracoes: settings };
 const PUBLIC = { entrar: auth.login, cadastro: auth.signup, 'recuperar-senha': auth.reset };
 const ui = { menu: null };
 export const session = { get signedIn() { try { return sessionStorage.getItem('custify.demo.session') === '1'; } catch { return false; } }, set signedIn(v) { try { v ? sessionStorage.setItem('custify.demo.session', '1') : sessionStorage.removeItem('custify.demo.session'); } catch { /* ignora */ } } };
@@ -77,7 +78,7 @@ function topbar() {
 }
 function bottomnav(cur) {
   const items = [['painel', 'Painel', 'home'], ['vendas', 'Vendas', 'cart'], ['despesas', 'Despesas', 'receipt'], ['relatorios', 'Relatórios', 'chart']];
-  return html`${items.map(([k, l, ico]) => html`<a href="#/${k}" ${cur === k ? raw('aria-current="page"') : ''}>${icon(ico, { size: 22 })}<span>${l}</span></a>`)}<button type="button" data-action="more" ${['produtos', 'ingredientes', 'estoque', 'canais', 'deliverys', 'configuracoes'].includes(cur) ? raw('aria-current="page"') : ''}>${icon('more', { size: 22 })}<span>Mais</span></button>`;
+  return html`${items.map(([k, l, ico]) => html`<a href="#/${k}" ${cur === k ? raw('aria-current="page"') : ''}>${icon(ico, { size: 22 })}<span>${l}</span></a>`)}<button type="button" data-action="more" ${['produtos', 'ingredientes', 'estoque', 'canais', 'operacao', 'deliverys', 'configuracoes'].includes(cur) ? raw('aria-current="page"') : ''}>${icon('more', { size: 22 })}<span>Mais</span></button>`;
 }
 function pageBody(mod, sub) {
   if (state.demoState === 'carregando') return loadingState();

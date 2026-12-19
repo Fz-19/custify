@@ -256,3 +256,41 @@ test('validações em português', () => {
   assert.equal(pct('12,5'), ''); assert.notEqual(pct('120'), '');
   assert.ok(passwordStrength('abc') < passwordStrength('Abc!defgh123'));
 });
+
+/* ---- motoboy e diárias ---- */
+import { staffCostForRange } from '../src/lib/finance.js';
+const saleBase = (over = {}) => ({ id: 's', businessId: 'b', at: '2026-12-10T12:00', status: 'completed', items: [{ qty: 1, unitPriceCents: 5000, unitCostCentsSnapshot: 1500 }], discountCents: 0, feesSnapshot: { configured: true, amounts: { total: 500, commission: 500, payment: 0, fixed: 0, promo: 0 } }, receipt: { status: 'received' }, ...over });
+test('motoboy por entrega reduz o lucro da venda mas não o repasse da plataforma', () => {
+  const t = saleTotals(saleBase({ deliveryCostCents: 700 }));
+  assert.equal(t.deliveryCents, 700);
+  assert.equal(t.profitCents, 5000 - 500 - 1500 - 700);
+  assert.equal(t.netReceivableCents, 4500);
+});
+test('venda sem motoboy continua igual e cancelada não conta motoboy', () => {
+  assert.equal(saleTotals(saleBase()).profitCents, 3000);
+  assert.equal(saleTotals(saleBase({ status: 'cancelled', deliveryCostCents: 700 })).deliveryCents, 0);
+});
+test('diárias: valor × dias por semana × dias do período ÷ 7', () => {
+  const staff = [{ dailyCents: 8000, daysPerWeek: 5 }, { dailyCents: 6000, daysPerWeek: 3 }];
+  // 14 dias = 2 semanas: 8000×5×2 + 6000×3×2 = 80000 + 36000
+  assert.equal(staffCostForRange(staff, { from: '2026-12-01', to: '2026-12-14' }, '2026-12-31'), 116000);
+  assert.equal(staffCostForRange([], { from: '2026-12-01', to: '2026-12-14' }, '2026-12-31'), 0);
+});
+test('diárias só contam até hoje e depois da criação do negócio', () => {
+  const staff = [{ dailyCents: 7000, daysPerWeek: 7 }];
+  assert.equal(staffCostForRange(staff, { from: '2026-12-01', to: '2026-12-31' }, '2026-12-10'), 70000); // 10 dias
+  assert.equal(staffCostForRange(staff, { from: '2026-12-01', to: '2026-12-31' }, '2026-12-10', '2026-12-06'), 35000); // 5 dias
+  assert.equal(staffCostForRange(staff, { from: '2026-12-20', to: '2026-12-31' }, '2026-12-10'), 0); // período futuro
+});
+test('resumo desconta motoboy e diárias do lucro, por estabelecimento', () => {
+  const range = { from: '2026-12-01', to: '2026-12-14' };
+  const businesses = [{ id: 'b', createdOn: '2026-01-01', ops: { staff: [{ dailyCents: 8000, daysPerWeek: 5 }] } }, { id: 'c', createdOn: '2026-01-01', ops: { staff: [] } }];
+  const sales = [saleBase({ deliveryCostCents: 700 })];
+  const r = summarize({ sales, businesses, range, businessId: 'b', today: '2026-12-31' });
+  assert.equal(r.deliveryCents, 700); assert.equal(r.laborCents, 80000);
+  assert.equal(r.profitCents, 3000 - 700 - 80000);
+  const all = summarize({ sales, businesses, range, businessId: null, today: '2026-12-31' });
+  assert.equal(all.laborCents, 80000);
+  const c = summarize({ sales, businesses, range, businessId: 'c', today: '2026-12-31' });
+  assert.equal(c.laborCents, 0);
+});

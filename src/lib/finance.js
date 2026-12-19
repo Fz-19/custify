@@ -75,20 +75,21 @@ export const isCancelled = (sale) => sale.status === 'cancelled';
 
 /** Valores de uma venda a partir do que está GRAVADO nela (nunca do cadastro atual). */
 export function saleTotals(sale) {
-  const zero = { grossCents: 0, discountCents: 0, netRevenueCents: 0, feesCents: 0, cogsCents: 0, profitCents: 0, netReceivableCents: 0, cogsIncomplete: false, feesUnconfigured: false, cancelled: true };
+  const zero = { grossCents: 0, discountCents: 0, netRevenueCents: 0, feesCents: 0, cogsCents: 0, deliveryCents: 0, profitCents: 0, netReceivableCents: 0, cogsIncomplete: false, feesUnconfigured: false, cancelled: true };
   if (isCancelled(sale)) return zero; // venda cancelada não é receita
   const grossCents = sale.items.reduce((s, i) => s + i.qty * i.unitPriceCents, 0);
   const discountCents = Math.min(sale.discountCents ?? 0, grossCents);
   const netRevenueCents = grossCents - discountCents;
   const feesCents = sale.feesSnapshot?.amounts?.total ?? 0;
+  const deliveryCents = sale.deliveryCostCents ?? 0; // motoboy: valor gravado na venda
   let cogsIncomplete = false;
   const cogsCents = sale.items.reduce((s, i) => {
     if (i.unitCostCentsSnapshot === null || i.unitCostCentsSnapshot === undefined) { cogsIncomplete = true; return s; }
     return s + i.qty * i.unitCostCentsSnapshot;
   }, 0);
   return {
-    grossCents, discountCents, netRevenueCents, feesCents, cogsCents,
-    profitCents: netRevenueCents - feesCents - cogsCents,
+    grossCents, discountCents, netRevenueCents, feesCents, cogsCents, deliveryCents,
+    profitCents: netRevenueCents - feesCents - cogsCents - deliveryCents,
     netReceivableCents: netRevenueCents - feesCents, // o que a plataforma repassa ao lojista
     cogsIncomplete, feesUnconfigured: sale.feesSnapshot ? !sale.feesSnapshot.configured : true, cancelled: false,
   };
@@ -122,22 +123,44 @@ export function payables(expenses, businessId, today) {
   return { totalCents: total, overdueCents: overdue, dueSoonCents: dueSoon, count };
 }
 
+/* ---------- Equipe (diárias) ---------- */
+
+/**
+ * Custo estimado das diárias da equipe em um período.
+ * Cada pessoa: valor da diária × dias trabalhados por semana. O período é contado até hoje
+ * (dias futuros ainda não aconteceram) e a partir da data em que o estabelecimento foi criado.
+ * custo = diária × dias por semana × dias do período ÷ 7  (arredondado, em centavos)
+ * É uma ESTIMATIVA: a folga real de cada dia não é registrada.
+ */
+export function staffCostForRange(staff, range, today, startOn = null) {
+  const from = startOn && startOn > range.from ? startOn : range.from;
+  const to = today && today < range.to ? today : range.to;
+  if (!(to >= from)) return 0;
+  const days = diffDays(to, from) + 1;
+  let total = 0;
+  for (const p of staff ?? []) {
+    const daily = p.dailyCents ?? 0; const perWeek = Math.min(7, Math.max(0, p.daysPerWeek ?? 0));
+    total += Math.round((daily * perWeek * days) / 7);
+  }
+  return total;
+}
+
 /* ---------- Resumo de um período ---------- */
 
 /**
  * Resumo do período para um estabelecimento (businessId) ou todos (null).
- *  Lucro estimado = (bruto − descontos) − taxas − custo dos produtos − despesas do período − perdas de estoque
+ *  Lucro estimado = (bruto − descontos) − taxas − custo dos produtos − motoboy − diárias da equipe − despesas do período − perdas de estoque
  *  Despesas entram pela data de vencimento (competência); caixa usa a data de pagamento.
  *  Compras de ingredientes NÃO são despesa (viram custo quando o produto é vendido).
  */
-export function summarize({ sales, expenses = [], stockLosses = [], range, businessId = null, today }) {
+export function summarize({ sales, expenses = [], stockLosses = [], businesses = [], range, businessId = null, today }) {
   const mine = sales.filter((s) => (businessId === null || s.businessId === businessId) && inRange(dayOf(s.at), range));
   const done = mine.filter((s) => !isCancelled(s));
-  let gross = 0, discount = 0, fees = 0, cogs = 0, received = 0, toReceive = 0, incompleteCogs = 0, unconfigured = 0;
+  let gross = 0, discount = 0, fees = 0, cogs = 0, delivery = 0, received = 0, toReceive = 0, incompleteCogs = 0, unconfigured = 0;
   const feeKinds = { commission: 0, payment: 0, fixed: 0, promo: 0 };
   for (const s of done) {
     const t = saleTotals(s);
-    gross += t.grossCents; discount += t.discountCents; fees += t.feesCents; cogs += t.cogsCents;
+    gross += t.grossCents; discount += t.discountCents; fees += t.feesCents; cogs += t.cogsCents; delivery += t.deliveryCents;
     if (t.cogsIncomplete) incompleteCogs++;
     if (t.feesUnconfigured) unconfigured++;
     for (const k of Object.keys(feeKinds)) feeKinds[k] += s.feesSnapshot?.amounts?.[k] ?? 0;
@@ -156,7 +179,10 @@ export function summarize({ sales, expenses = [], stockLosses = [], range, busin
     .filter((l) => (businessId === null || l.businessId === businessId) && inRange(l.on, range))
     .reduce((s, l) => s + l.costCents, 0);
 
-  const profit = net - fees - cogs - expTotal - lossTotal;
+  const labor = businesses
+    .filter((b) => businessId === null || b.id === businessId)
+    .reduce((sum, b) => sum + staffCostForRange(b.ops?.staff, range, today ?? range.to, b.createdOn), 0);
+  const profit = net - fees - cogs - delivery - labor - expTotal - lossTotal;
   const toReceiveAll = sales
     .filter((s) => !isCancelled(s) && (businessId === null || s.businessId === businessId) && s.receipt?.status === 'pending')
     .reduce((s, x) => s + saleTotals(x).netReceivableCents, 0);
@@ -164,7 +190,7 @@ export function summarize({ sales, expenses = [], stockLosses = [], range, busin
   return {
     range, salesCount: done.length, cancelledCount: mine.length - done.length,
     grossCents: gross, discountCents: discount, netRevenueCents: net,
-    feesCents: fees, feeKinds, cogsCents: cogs,
+    feesCents: fees, feeKinds, cogsCents: cogs, deliveryCents: delivery, laborCents: labor,
     expensesCents: expTotal, expensesPaidCents: expPaid, expensesPendingCents: expPending, stockLossCents: lossTotal,
     profitCents: profit, marginBp: net > 0 ? Math.round((profit * 10000) / net) : null,
     avgTicketCents: done.length ? Math.round(net / done.length) : 0,

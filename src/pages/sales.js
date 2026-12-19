@@ -1,7 +1,7 @@
 // Vendas: lista, registro, edição, cancelamento e histórico de auditoria.
 import { html, raw } from '../lib/html.js';
 import { icon } from '../ui/icons.js';
-import { state, sales as scopedSales, scopeId, getRange, channelName, bizName, auditFor, saveSale, cancelSale, markSaleReceived, emit, currentCost } from '../store.js';
+import { state, sales as scopedSales, scopeId, getRange, channelName, bizName, auditFor, saveSale, cancelSale, markSaleReceived, emit, currentCost, opsOf } from '../store.js';
 import { kpi, card, pageHead, badge, actions, forms, lives, field, moneyField, selectField, textareaField, checkField, banner, showErrors, formData, openDialog, closeDialog, dialogFoot, toast, emptyState, money, moneyTone, estimateNote } from '../ui/kit.js';
 import { periodBar, periodLabel } from '../ui/common.js';
 import { formatBRL, formatPct, parseBRL } from '../lib/money.js';
@@ -71,6 +71,7 @@ function openSaleDetail(id) {
       <div class="list__row"><span>Total dos itens</span>${money(t.grossCents)}</div><div class="list__row"><span>(−) Desconto</span>${money(-t.discountCents)}</div>
       <div class="list__row"><span>(−) Taxas gravadas<span class="sub">${fs.configured ? `Comissão ${formatPct(fs.commissionBp)} (${fs.commissionBase === 'gross' ? 'sobre o bruto' : 'após desconto'}) = ${formatBRL(a.commission)} · pagamento ${formatPct(fs.paymentBp)} = ${formatBRL(a.payment)} · fixo ${formatBRL(a.fixed)} · promoções ${formatBRL(a.promo)}` : 'Canal sem taxas configuradas na hora da venda: taxa considerada zero (estimado).'}</span></span>${money(-t.feesCents)}</div>
       <div class="list__row"><span>(−) Custo dos produtos<span class="sub">${t.cogsIncomplete ? 'Há item sem custo informado (estimado).' : 'Custo gravado na hora da venda.'}</span></span>${money(-t.cogsCents)}</div>
+      ${t.deliveryCents ? html`<div class="list__row"><span>(−) Motoboy<span class="sub">Valor por entrega gravado na venda.</span></span>${money(-t.deliveryCents)}</div>` : ''}
       <div class="list__row total"><span>Resultado da venda</span>${moneyTone(t.profitCents)}</div></div>
       <p class="field__hint mt-3">Taxas e custos ficam gravados na venda. Se você alterar a taxa do canal ou o preço de um ingrediente depois, esta venda não muda.</p></div>
     <div><h3 class="card__title">Recebimento</h3><p>${s.paymentMethod} · ${s.receipt.status === 'received' ? `Recebido em ${formatDate(s.receipt.receivedOn)}` : `A receber${s.receipt.expectedOn ? ` (previsto ${formatDate(s.receipt.expectedOn)})` : ''}`} · Líquido: <strong>${formatBRL(t.netReceivableCents)}</strong></p></div>
@@ -93,6 +94,9 @@ const blankItem = () => ({ productId: '', qty: '1', price: '' });
 function bizChannels(biz) { return state.db.channels.filter((c) => c.businessId === biz && c.active); }
 function bizProducts(biz) { return state.db.products.filter((p) => p.businessId === biz && p.status === 'active'); }
 
+const motoboyOf = (businessId) => opsOf(state.db.businesses.find((b) => b.id === businessId)).motoboyPerDeliveryCents;
+/** Ao editar uma venda que já teve motoboy, mostra o valor gravado nela (e não o atual). */
+const deliveryKept = (v) => (editing && !v.recalc && editing.delivery ? editing.deliveryCostCents ?? 0 : null);
 function saleFormBody(v) {
   const prods = bizProducts(v.businessId); const chs = bizChannels(v.businessId);
   const multi = scopeId() === null && !editing;
@@ -112,6 +116,7 @@ function saleFormBody(v) {
     <div class="form-grid form-grid--2">${moneyField({ name: 'discount', label: 'Desconto (opcional)', value: v.discount, hint: 'Valor total do desconto em reais.', attrs: 'data-live="sale-calc"' })}
       ${selectField({ name: 'receiptStatus', label: 'Recebimento', required: true, value: v.receiptStatus, options: [['received', 'Já recebido'], ['pending', 'A receber']], attrs: 'data-live="sale-calc"' })}
       ${v.receiptStatus === 'pending' ? field({ name: 'expectedOn', label: 'Previsão de recebimento', type: 'date', value: v.expectedOn }) : ''}</div>
+    ${motoboyOf(v.businessId) > 0 ? checkField({ name: 'delivery', label: html`Entrega com motoboy (${formatBRL(deliveryKept(v) ?? motoboyOf(v.businessId))})`, checked: v.delivery, hint: 'Desmarque se o cliente retirou no balcão ou se a plataforma fez a entrega.' }) : ''}
     ${textareaField({ name: 'notes', label: 'Observações (opcional)', value: v.notes })}
     ${editing ? html`${checkField({ name: 'recalc', label: 'Recalcular taxas e custos com os valores de hoje', checked: v.recalc, hint: 'Desmarcado (recomendado): mantém as taxas e custos gravados quando a venda foi feita.' })}` : ''}
     <div class="preview" id="sale-preview" aria-live="polite">${salePreview(v)}</div></div>`;
@@ -123,15 +128,16 @@ function salePreview(v) {
   const keep = editing && !v.recalc && editing.channelId === v.channelId; const rates = keep ? editing.feesSnapshot : ch.fees;
   const fs = makeFeeSnapshot({ grossCents: gross, discountCents: disc, fees: rates });
   let cogs = 0, unknown = false; for (const i of items) { const p = state.db.products.find((x) => x.id === i.productId); const old = keep ? editing.items.find((o) => o.productId === i.productId) : null; const c = old ? old.unitCostCentsSnapshot : currentCost(p).costCents; if (c === null) unknown = true; else cogs += c * (Number(i.qty) || 0); }
-  const profit = gross - disc - fs.amounts.total - cogs;
-  return html`<strong>Prévia do resultado desta venda</strong><div class="list"><div class="list__row"><span>Total após desconto</span>${money(gross - disc)}</div><div class="list__row"><span>(−) Taxas do canal ${keep ? '(gravadas na venda)' : '(configuração atual)'}</span>${money(-fs.amounts.total)}</div><div class="list__row"><span>(−) Custo dos produtos</span>${money(-cogs)}</div><div class="list__row total"><span>Resultado estimado</span>${moneyTone(profit)}</div></div>
+  const moto = v.delivery && motoboyOf(v.businessId) > 0 ? (deliveryKept(v) ?? motoboyOf(v.businessId)) : 0;
+  const profit = gross - disc - fs.amounts.total - cogs - moto;
+  return html`<strong>Prévia do resultado desta venda</strong><div class="list"><div class="list__row"><span>Total após desconto</span>${money(gross - disc)}</div><div class="list__row"><span>(−) Taxas do canal ${keep ? '(gravadas na venda)' : '(configuração atual)'}</span>${money(-fs.amounts.total)}</div><div class="list__row"><span>(−) Custo dos produtos</span>${money(-cogs)}</div>${moto ? html`<div class="list__row"><span>(−) Motoboy</span>${money(-moto)}</div>` : ''}<div class="list__row total"><span>Resultado estimado</span>${moneyTone(profit)}</div></div>
     ${!fs.configured ? html`<span class="field__hint">${icon('alert', { size: 14 })} Este canal ainda não tem taxas configuradas: a taxa entra como zero.</span>` : ''}${unknown ? html`<span class="field__hint">${icon('alert', { size: 14 })} Algum produto está sem custo informado: o lucro é estimado.</span>` : ''}
     <span class="field__hint">As taxas e o custo serão gravados nesta venda e não mudam se os cadastros forem alterados depois.</span>`;
 }
 function readVals(form) {
   const g = (n) => form.elements[n]?.value ?? ''; const items = []; let i = 0;
   while (form.elements[`product_${i}`]) { items.push({ productId: g(`product_${i}`), qty: g(`qty_${i}`), price: g(`price_${i}`) }); i++; }
-  return { businessId: g('businessId'), at: g('at'), channelId: g('channelId'), paymentMethod: g('paymentMethod'), items, discount: g('discount'), receiptStatus: g('receiptStatus'), expectedOn: g('expectedOn'), notes: g('notes'), recalc: !!form.elements.recalc?.checked };
+  return { businessId: g('businessId'), at: g('at'), channelId: g('channelId'), paymentMethod: g('paymentMethod'), items, discount: g('discount'), receiptStatus: g('receiptStatus'), expectedOn: g('expectedOn'), notes: g('notes'), recalc: !!form.elements.recalc?.checked, delivery: !!form.elements.delivery?.checked };
 }
 const redraw = (form, v) => { const body = form.querySelector('.dialog__body'); body.innerHTML = String(saleFormBody(v)); };
 const fmtPrice = (c) => (c / 100).toFixed(2).replace('.', ',');
@@ -139,8 +145,8 @@ const fmtPrice = (c) => (c / 100).toFixed(2).replace('.', ',');
 export function openSaleDialog(id = null) {
   editing = id ? state.db.sales.find((s) => s.id === id) : null;
   let biz = editing?.businessId ?? scopeId() ?? state.db.businesses[0].id;
-  const v = editing ? { businessId: biz, at: editing.at, channelId: editing.channelId, paymentMethod: editing.paymentMethod, items: editing.items.map((i) => ({ productId: i.productId, qty: String(i.qty), price: fmtPrice(i.unitPriceCents) })), discount: editing.discountCents ? fmtPrice(editing.discountCents) : '', receiptStatus: editing.receipt.status, expectedOn: editing.receipt.expectedOn ?? toISODate(new Date()), notes: editing.notes, recalc: false }
-    : { businessId: biz, at: toISODateTime(new Date()), channelId: '', paymentMethod: 'Pix', items: [blankItem()], discount: '', receiptStatus: 'received', expectedOn: addDays(toISODate(new Date()), 1), notes: '', recalc: false };
+  const v = editing ? { businessId: biz, at: editing.at, channelId: editing.channelId, paymentMethod: editing.paymentMethod, items: editing.items.map((i) => ({ productId: i.productId, qty: String(i.qty), price: fmtPrice(i.unitPriceCents) })), discount: editing.discountCents ? fmtPrice(editing.discountCents) : '', receiptStatus: editing.receipt.status, expectedOn: editing.receipt.expectedOn ?? toISODate(new Date()), notes: editing.notes, recalc: false, delivery: !!editing.delivery }
+    : { businessId: biz, at: toISODateTime(new Date()), channelId: '', paymentMethod: 'Pix', items: [blankItem()], discount: '', receiptStatus: 'received', expectedOn: addDays(toISODate(new Date()), 1), notes: '', recalc: false, delivery: true };
   const dlg = openDialog({ title: editing ? `Editar venda #${editing.number}` : 'Registrar venda', subtitle: 'Informe o pedido. O sistema grava as taxas e custos de hoje nesta venda.', size: 'wide', formName: 'sale', body: saleFormBody(v), footer: dialogFoot(editing ? 'Salvar alterações' : 'Registrar venda'), labelId: 'sale-form-title' });
   return dlg;
 }
@@ -149,7 +155,7 @@ actions['sale-add-line'] = (el) => withForm(el, (v) => v.items.push(blankItem())
 actions['sale-rm-line'] = (el) => withForm(el, (v) => v.items.splice(Number(el.dataset.i), 1));
 lives['sale-biz'] = (el) => { const f = el.closest('form'); const v = readVals(f); v.channelId = ''; v.items = [blankItem()]; redraw(f, v); };
 lives['sale-product'] = (el) => { const f = el.closest('form'); const i = el.dataset.i; const p = state.db.products.find((x) => x.id === el.value); if (p && f.elements[`price_${i}`]) f.elements[`price_${i}`].value = fmtPrice(p.priceCents); lives['sale-calc'](el); };
-lives['sale-calc'] = (el) => { const f = el.closest('form'); const v = readVals(f); const box = f.querySelector('#sale-preview'); if (v.receiptStatus === 'pending' !== !!f.elements.expectedOn) { redraw(f, v); return; } if (box) box.innerHTML = String(salePreview(v)); };
+lives['sale-calc'] = (el) => { const f = el.closest('form'); if (el.name === 'channelId' && f.elements.delivery) f.elements.delivery.checked = state.db.channels.find((c) => c.id === el.value)?.key !== 'retirada'; const v = readVals(f); const box = f.querySelector('#sale-preview'); if (v.receiptStatus === 'pending' !== !!f.elements.expectedOn) { redraw(f, v); return; } if (box) box.innerHTML = String(salePreview(v)); };
 
 forms.sale = (f) => {
   const v = readVals(f); const errors = {}; const biz = v.businessId; const chs = bizChannels(biz);
@@ -167,6 +173,6 @@ forms.sale = (f) => {
   if (disc === null) errors.discount = 'Digite um valor em reais, como 5,00.'; else if (disc > gross && gross > 0) errors.discount = 'O desconto não pode ser maior que o total dos itens.';
   if (v.receiptStatus === 'pending' && !isValidISODate(v.expectedOn)) errors.expectedOn = 'Informe a previsão de recebimento.';
   if (!showErrors(f, errors)) return;
-  saveSale({ businessId: biz, at: v.at, channelId: v.channelId, paymentMethod: v.paymentMethod, items, discountCents: disc, notes: v.notes, receipt: v.receiptStatus === 'received' ? { status: 'received', receivedOn: v.at.slice(0, 10) } : { status: 'pending', expectedOn: v.expectedOn } }, { id: editing?.id ?? null, recalc: v.recalc });
+  saveSale({ businessId: biz, at: v.at, channelId: v.channelId, paymentMethod: v.paymentMethod, items, discountCents: disc, notes: v.notes, delivery: v.delivery && motoboyOf(biz) > 0, receipt: v.receiptStatus === 'received' ? { status: 'received', receivedOn: v.at.slice(0, 10) } : { status: 'pending', expectedOn: v.expectedOn } }, { id: editing?.id ?? null, recalc: v.recalc });
   closeDialog(f); toast(editing ? 'Venda atualizada. A alteração foi registrada no histórico.' : 'Venda registrada nesta demonstração.'); emit();
 };

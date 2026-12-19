@@ -31,3 +31,10 @@ Texto sempre escapado (anti-XSS) · política de segurança de conteúdo (CSP) e
 
 ## Publicar uma versão de teste
 Envie a pasta inteira (menos `docs`, `tests`, `scripts`) para uma hospedagem estática com HTTPS (ex.: Cloudflare Pages). O arquivo `_headers` já traz os cabeçalhos. Ao publicar nova versão, altere `CACHE` em `sw.js`.
+
+
+## Novidades (cadastro completo do estabelecimento)
+- Ao criar um estabelecimento, a pessoa configura na hora: canais e **taxas**, **motoboy** (valor por entrega), **diárias da equipe**, **ingredientes** e o **primeiro produto**, com o custo calculado enquanto digita. Cada passo é obrigatório, mas tem o botão **Configurar depois** (o Painel avisa o que falta).
+- Nova tela **Equipe e entregas** (menu lateral) para editar motoboy e diárias depois.
+- Na venda, a caixa **Entrega com motoboy** grava o valor da época na venda. O lucro desconta motoboy e diárias; diárias são estimativa (diária × dias por semana × dias do período, até hoje).
+- Mensalidade de canal informada no cadastro vira despesa fixa mensal.

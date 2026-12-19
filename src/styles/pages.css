@@ -57,3 +57,11 @@
 @media (min-width: 720px) { .kv { grid-template-columns: 220px 1fr; gap: 10px 16px; } .kv dd { margin: 0; } }
 .settings-nav { display: flex; gap: 4px; overflow-x: auto; margin-bottom: var(--s-5); }
 .plan-box { border: 2px dashed var(--cream-400); background: var(--cream-200); border-radius: var(--r-md); padding: var(--s-5); }
+
+/* Cadastro em várias etapas: no celular só a etapa atual mostra o nome */
+.steps { gap: 4px; }
+.steps li { min-width: 0; }
+@media (max-width: 640px) { .steps li span { display: none; } .steps { margin-bottom: var(--s-4); } }
+.steps__now { margin: 0 0 var(--s-2); font-size: var(--fs-sm); color: var(--text-muted); }
+@media (min-width: 641px) { .steps__now { display: none; } }
+ul.plain { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }

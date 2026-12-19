@@ -1,7 +1,7 @@
 // Painel: resumo do período para um estabelecimento ou para todos (consolidado).
 import { html } from '../lib/html.js';
 import { icon } from '../ui/icons.js';
-import { state, summary, getRange, scopeId, activeBusiness, sales as scopedSales, channelName, bizName, expenses as scopedExpenses } from '../store.js';
+import { state, summary, setupPending, getRange, scopeId, activeBusiness, sales as scopedSales, channelName, bizName, expenses as scopedExpenses } from '../store.js';
 import { kpi, delta, card, pageHead, hbar, estimateNote, badge, actions, initials, toneOf, moneyTone, money } from '../ui/kit.js';
 import { periodBar, periodLabel } from '../ui/common.js';
 import { performanceChart } from '../ui/chart.js';
@@ -22,6 +22,12 @@ function chartPoints(range) {
   return days.filter((d) => d <= today || days.length < 8).map((day) => ({ day, bars: (by[day] ?? []).reduce((a, t) => a + t.grossCents, 0), line: (by[day] ?? []).reduce((a, t) => a + t.profitCents, 0) }));
 }
 
+function setupBanner() {
+  if (scopeId() === null) return '';
+  const pend = setupPending(scopeId()); if (!pend.length) return '';
+  return html`<div class="banner banner--estimate" role="note">${icon('alert', { size: 18 })}<div><strong>Falta configurar para o lucro ficar certo:</strong> ${pend.map((x, i) => html`${i ? ' · ' : ''}<a href="${x.href}">${x.label}</a>`)}.</div></div>`;
+}
+
 export function render() {
   const range = getRange(); const cur = summary(range); const prev = summary(previousRange(range));
   const b = activeBusiness(); const w = cur.warnings;
@@ -37,6 +43,7 @@ export function render() {
     <header class="page-head hello"><div><h1>${greeting()}, ${state.db.user.name}!</h1><p>${b ? `Resumo de ${b.name}` : 'Resumo consolidado de todos os seus negócios'} · ${periodLabel()}</p></div>
       <div class="page-head__actions"><button class="btn btn--primary" data-action="new-sale">${icon('plus', { size: 18 })}Registrar venda</button></div></header>
     ${periodBar()}
+    ${setupBanner()}
     ${warnParts.length ? estimateNote(html`${warnParts.join('; ')}. O lucro real pode ser menor. <a href="#/produtos">Revisar custos</a> · <a href="#/canais">Configurar taxas</a>`) : ''}
     <div class="grid grid--kpi">
       ${kpi({ tone: 'navy', ico: 'trend', label: 'Faturamento bruto', value: formatBRL(cur.grossCents), foot: delta(cur.grossCents, prev.grossCents), hint: `${cur.salesCount} vendas · ticket médio ${formatBRL(cur.avgTicketCents)}` })}
@@ -55,6 +62,8 @@ export function render() {
         <div class="list__row"><span>(−) Descontos concedidos</span>${money(-cur.discountCents)}</div>
         <div class="list__row"><span>(−) Taxas e comissões<span class="sub">Comissão ${formatBRL(cur.feeKinds.commission)} · pagamento ${formatBRL(cur.feeKinds.payment)} · fixo ${formatBRL(cur.feeKinds.fixed)} · promoções ${formatBRL(cur.feeKinds.promo)}</span></span>${money(-cur.feesCents)}</div>
         <div class="list__row"><span>(−) Custo dos produtos vendidos<span class="sub">Gravado em cada venda</span></span>${money(-cur.cogsCents)}</div>
+        ${cur.deliveryCents ? html`<div class="list__row"><span>(−) Motoboy (entregas)<span class="sub">Valor por entrega gravado em cada venda</span></span>${money(-cur.deliveryCents)}</div>` : ''}
+        ${cur.laborCents ? html`<div class="list__row"><span>(−) Diárias da equipe<span class="sub">Estimativa: diária × dias por semana, até hoje</span></span>${money(-cur.laborCents)}</div>` : ''}
         <div class="list__row"><span>(−) Despesas do período<span class="sub">${formatBRL(cur.expensesPaidCents)} pagas + ${formatBRL(cur.expensesPendingCents)} pendentes</span></span>${money(-cur.expensesCents)}</div>
         ${cur.stockLossCents ? html`<div class="list__row"><span>(−) Perdas de estoque</span>${money(-cur.stockLossCents)}</div>` : ''}
         <div class="list__row total"><span>Lucro estimado</span>${moneyTone(cur.profitCents)}</div></div>` })}
