@@ -40,5 +40,5 @@ Envie a pasta inteira (menos `docs`, `tests`, `scripts`) para uma hospedagem est
 - Mensalidade de canal informada no cadastro vira despesa fixa mensal.
 - **Equipe por nome:** cada diarista ou motoboy é cadastrado pelo nome. Na venda, escolhe-se quem fez a entrega. A tela **Comprovantes** gera o extrato de ganhos do dia (diária + entregas), com texto para copiar, link do WhatsApp e impressão/PDF. Não é registro de pagamento.
 - **Logo do estabelecimento:** enviada no cadastro (opcional) ou depois em Meus deliverys. Aceita PNG, JPG ou WebP (SVG é recusado por segurança) e é reduzida para 256 px.
-- **Vendas do dia** (tela inicial ao abrir um estabelecimento): toque nos produtos, escolha canal e pagamento, registre; mostra o vendido hoje, pedidos, ticket médio e a lista de hoje.
+- **Pedidos** (tela inicial ao abrir um estabelecimento): busque e toque nos produtos da loja, escolha canal e pagamento, registre; mostra o vendido hoje, pedidos e ticket médio. O histórico, a edição e o cancelamento ficam em “Histórico de vendas”.
 - **Resumo do dia**: faturamento, líquido (após taxas), ticket médio, pedidos, resultado das vendas, por canal, forma de pagamento, produto, horário e motoboy, com filtros de data, canal e status, e impressão.

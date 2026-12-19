@@ -63,7 +63,7 @@ export function render() {
       <section class="card"><div class="card__body"><h2 class="card__title">Vendas por horário</h2><div class="list">${hours.map((x) => html`<div class="rd-row"><span>${String(x.h).padStart(2, '0')}h</span><strong>${formatBRL(x.v)}</strong>${bar(x.v, maxH)}</div>`)}</div></div></section>
       ${motos.length ? html`<section class="card"><div class="card__body"><h2 class="card__title">Entregas por motoboy</h2><div class="list">${motos.map((m) => html`<div class="list__row"><span>${m.name}<span class="sub">${m.deliveries} ${m.deliveries === 1 ? 'entrega' : 'entregas'}</span></span>${money(m.cents)}</div>`)}</div><a class="btn btn--sm mt-3 no-print" href="#/comprovantes">${icon('file', { size: 16 })}Emitir comprovantes</a></div></section>` : ''}
       ${byBiz.length ? html`<section class="card"><div class="card__body"><h2 class="card__title">Por estabelecimento</h2><div class="list">${byBiz.map((x) => html`<div class="list__row"><span>${x.name}<span class="sub">${x.orders} pedidos</span></span>${money(x.revenueCents)}</div>`)}</div></div></section>` : ''}</div>`
-      : html`<div class="card">${emptyState({ ico: 'calendar', title: 'Nenhuma venda neste filtro', text: 'Mude o dia, os canais ou o status, ou registre vendas em “Vendas do dia”.', action: html`<a class="btn btn--primary" href="#/hoje">Ir para Vendas do dia</a>` })}</div>`}</div>`;
+      : html`<div class="card">${emptyState({ ico: 'calendar', title: 'Nenhuma venda neste filtro', text: 'Mude o dia, os canais ou o status, ou registre pedidos em “Pedidos”.', action: html`<a class="btn btn--primary" href="#/hoje">Ir para Pedidos</a>` })}</div>`}</div>`;
 }
 
 const rerender = () => window.dispatchEvent(new HashChangeEvent('hashchange'));

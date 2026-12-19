@@ -25,7 +25,7 @@ import * as today from './pages/today.js';
 import * as dailySummary from './pages/daily-summary.js';
 
 const NAV = [
-  ['hoje', 'Vendas do dia', 'clock'], ['resumo-dia', 'Resumo do dia', 'calendar'], ['painel', 'Painel', 'home'], ['vendas', 'Vendas', 'cart'], ['produtos', 'Produtos', 'box'], ['ingredientes', 'Ingredientes', 'layers'], ['estoque', 'Estoque', 'truck'],
+  ['hoje', 'Pedidos', 'cart'], ['resumo-dia', 'Resumo do dia', 'calendar'], ['painel', 'Painel', 'home'], ['vendas', 'Histórico de vendas', 'history'], ['produtos', 'Produtos', 'box'], ['ingredientes', 'Ingredientes', 'layers'], ['estoque', 'Estoque', 'truck'],
   ['despesas', 'Despesas', 'receipt'], ['canais', 'Canais e taxas', 'percent'], ['operacao', 'Equipe e entregas', 'users'], ['comprovantes', 'Comprovantes', 'file'], ['relatorios', 'Relatórios', 'chart'], ['deliverys', 'Meus deliverys', 'store'], ['configuracoes', 'Configurações', 'sliders'],
 ];
 const PAGES = { hoje: today, 'resumo-dia': dailySummary, painel: dashboard, vendas: sales, produtos: products, ingredientes: ingredients, estoque: inventory, despesas: expenses, canais: channels, operacao: operation, comprovantes: receipts, relatorios: reports, deliverys: businesses, configuracoes: settings };
@@ -80,7 +80,7 @@ function topbar() {
     </div>`;
 }
 function bottomnav(cur) {
-  const items = [['hoje', 'Hoje', 'clock'], ['painel', 'Painel', 'home'], ['vendas', 'Vendas', 'cart'], ['despesas', 'Despesas', 'receipt']];
+  const items = [['hoje', 'Pedidos', 'cart'], ['painel', 'Painel', 'home'], ['vendas', 'Histórico', 'history'], ['despesas', 'Despesas', 'receipt']];
   return html`${items.map(([k, l, ico]) => html`<a href="#/${k}" ${cur === k ? raw('aria-current="page"') : ''}>${icon(ico, { size: 22 })}<span>${l}</span></a>`)}<button type="button" data-action="more" ${['resumo-dia', 'relatorios', 'produtos', 'ingredientes', 'estoque', 'canais', 'operacao', 'comprovantes', 'deliverys', 'configuracoes'].includes(cur) ? raw('aria-current="page"') : ''}>${icon('more', { size: 22 })}<span>Mais</span></button>`;
 }
 function pageBody(mod, sub) {

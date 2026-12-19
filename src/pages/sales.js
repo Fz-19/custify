@@ -37,7 +37,7 @@ export function render() {
   const range = getRange(); const s = summarize({ sales: state.db.sales, expenses: [], range, businessId: scopeId(), today: toISODate(new Date()) });
   const chans = [...new Map(scopedSales().map((x) => { const c = state.db.channels.find((k) => k.id === x.channelId); return [c.key, c.name]; })).entries()];
   return html`<div class="stack">
-    ${pageHead('Vendas', 'Registre pedidos e acompanhe o que realmente sobra em cada um.', html`<button class="btn btn--primary" data-action="new-sale">${icon('plus', { size: 18 })}Registrar venda</button>`)}
+    ${pageHead('Histórico de vendas', 'Consulte, edite ou cancele vendas e veja o que realmente sobra em cada uma.', html`<button class="btn btn--primary" data-action="new-sale">${icon('plus', { size: 18 })}Registrar venda</button>`)}
     ${periodBar()}
     ${s.warnings.salesWithoutCost || s.warnings.salesWithoutFees ? estimateNote(`Algumas vendas têm custo ou taxa não informados (${s.warnings.salesWithoutCost} sem custo, ${s.warnings.salesWithoutFees} sem taxa). O resultado mostrado é estimado.`) : ''}
     <div class="grid grid--kpi">

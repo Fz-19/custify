@@ -1,23 +1,23 @@
-// Vendas do dia: tela simples para o dia a dia. Toque nos produtos, escolha canal e pagamento e registre.
-// Mostra também as vendas de hoje, com o total e o resultado estimado antes de confirmar.
+// Pedidos: tela simples para o dia a dia. Toque nos produtos da loja, escolha canal e pagamento e registre.
+// Mostra o total e o resultado estimado antes de confirmar. O histórico e o cancelamento ficam em “Histórico de vendas”.
 import { html, raw } from '../lib/html.js';
 import { icon } from '../ui/icons.js';
 import { state, scopeId, activeBusiness, opsOf, saveSale, currentCost, emit } from '../store.js';
-import { pageHead, kpi, badge, actions, lives, emptyState, toast, money } from '../ui/kit.js';
+import { pageHead, kpi, actions, lives, emptyState, toast, money } from '../ui/kit.js';
 import { needBusiness } from '../ui/common.js';
 import { makeFeeSnapshot, saleTotals, isCancelled } from '../lib/finance.js';
 import { PAYMENT_METHODS } from '../data/demo.js';
 import { formatBRL, parseBRL } from '../lib/money.js';
 import { toISODate, toISODateTime, addDays, dayOf, formatDate } from '../lib/dates.js';
 
-const cart = { bizId: '', qty: {}, channelId: '', payment: 'Pix', delivery: true, motoboyId: '', discount: '', pending: false };
+const cart = { search: '', last: null, bizId: '', qty: {}, channelId: '', payment: 'Pix', delivery: true, motoboyId: '', discount: '', pending: false };
 const todayISO = () => toISODate(new Date());
 const motoboys = (b) => opsOf(b).staff.filter((p) => p.kind === 'motoboy');
 const canDeliver = (b) => opsOf(b).motoboyPerDeliveryCents > 0 || motoboys(b).length > 0;
 
 function ensureCart(b) {
   const channels = state.db.channels.filter((c) => c.businessId === b.id && c.active);
-  if (cart.bizId !== b.id) { Object.assign(cart, { bizId: b.id, qty: {}, payment: 'Pix', discount: '', pending: false, motoboyId: '', channelId: channels[0]?.id ?? '' }); cart.delivery = canDeliver(b) && channels[0]?.key !== 'retirada'; }
+  if (cart.bizId !== b.id) { Object.assign(cart, { bizId: b.id, search: '', last: null, qty: {}, payment: 'Pix', discount: '', pending: false, motoboyId: '', channelId: channels[0]?.id ?? '' }); cart.delivery = canDeliver(b) && channels[0]?.key !== 'retirada'; }
   if (!channels.some((c) => c.id === cart.channelId)) cart.channelId = channels[0]?.id ?? '';
   return channels;
 }
@@ -47,32 +47,43 @@ function cartHtml(b, channels) {
       <div class="list__row"><span>Resultado estimado</span><strong>${formatBRL(result)}</strong></div></div>
       ${!fs.configured ? html`<span class="field__hint">${icon('alert', { size: 14 })} Este canal não tem taxas configuradas: a taxa entra como zero.</span>` : ''}${unknown ? html`<span class="field__hint">${icon('alert', { size: 14 })} Algum produto está sem custo: o resultado é estimado.</span>` : ''}</div>` : ''}
     ${dRaw === null ? html`<div class="field__error" role="alert">Digite o desconto em reais, como 5,00.</div>` : ''}
-    <div class="row mt-3"><button type="button" class="btn btn--primary btn--lg" data-action="hoje-submit" ${items.length ? '' : raw('disabled')}>${icon('check', { size: 20 })}Registrar venda${items.length ? ` · ${formatBRL(gross - disc)}` : ''}</button>${items.length ? html`<button type="button" class="btn btn--ghost" data-action="hoje-clear">Limpar</button>` : ''}</div>`;
+    <div class="row mt-3"><button type="button" class="btn btn--primary btn--lg" data-action="hoje-submit" ${items.length ? '' : raw('disabled')}>${icon('check', { size: 20 })}Registrar pedido${items.length ? ` · ${formatBRL(gross - disc)}` : ''}</button>${items.length ? html`<button type="button" class="btn btn--ghost" data-action="hoje-clear">Limpar</button>` : ''}</div>`;
 }
-const tilesHtml = (b) => { const ps = state.db.products.filter((p) => p.businessId === b.id && p.status === 'active'); return ps.length ? html`<div class="tile-grid">${ps.map((p) => { const q = cart.qty[p.id] ?? 0; return html`<button type="button" class="tile ${q ? 'tile--on' : ''}" data-action="hoje-add" data-id="${p.id}"><strong>${p.name}</strong><span>${formatBRL(p.priceCents)}</span>${q ? html`<span class="tile__qty" aria-label="${q} no pedido">${q}</span>` : ''}</button>`; })}</div>` : emptyState({ ico: 'box', title: 'Nenhum produto ativo', text: 'Cadastre os produtos (com a ficha técnica) para registrar vendas por aqui.', action: html`<a class="btn btn--primary" href="#/produtos">Ir para Produtos</a>` }); };
-
-/* ---------- vendas de hoje ---------- */
-function listHtml(b, day) {
-  const sales = state.db.sales.filter((s) => s.businessId === b.id && dayOf(s.at) === day).sort((a, c) => (a.at < c.at ? 1 : -1));
-  if (!sales.length) return emptyState({ ico: 'cart', title: 'Nenhuma venda hoje ainda', text: 'Quando você registrar a primeira venda, ela aparece aqui.' });
-  return html`<div class="list">${sales.map((s) => { const t = saleTotals(s); const ch = state.db.channels.find((c) => c.id === s.channelId); return html`<button type="button" class="list__row list__row--btn" data-action="sale-detail" data-id="${s.id}"><span><strong>#${s.number}</strong> · ${s.at.slice(11, 16)} · ${ch?.name ?? '—'}<span class="sub">${s.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}</span></span>
-    <span class="row">${isCancelled(s) ? badge('Cancelada', 'neg') : s.receipt.status === 'received' ? badge('Recebido', 'pos') : badge('A receber', 'warn')}${isCancelled(s) ? html`<s>${formatBRL(t.netRevenueCents)}</s>` : money(t.netRevenueCents)}</span></button>`; })}</div>`;
+const norm = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const tileOf = (p) => { const q = cart.qty[p.id] ?? 0; return html`<button type="button" class="tile ${q ? 'tile--on' : ''}" data-action="hoje-add" data-id="${p.id}"><strong>${p.name}</strong><span>${formatBRL(p.priceCents)}</span>${q ? html`<span class="tile__qty" aria-label="${q} no pedido">${q}</span>` : ''}</button>`; };
+function tilesHtml(b) {
+  const all = state.db.products.filter((p) => p.businessId === b.id && p.status === 'active');
+  if (!all.length) return emptyState({ ico: 'box', title: 'Esta loja ainda não tem produtos', text: 'Cadastre os produtos da loja (com a ficha técnica, para ter o custo) e eles aparecem aqui para você vender com um toque.', action: html`<a class="btn btn--primary" href="#/produtos">Cadastrar produtos</a>` });
+  const q = norm(cart.search); const ps = q ? all.filter((p) => norm(p.name).includes(q) || norm(p.category).includes(q)) : all;
+  if (!ps.length) return html`<p class="muted mt-3">Nenhum produto encontrado para “${cart.search}”.</p>`;
+  const cats = [...new Set(ps.map((p) => p.category || 'Outros'))].sort((a, c) => a.localeCompare(c, 'pt-BR'));
+  return html`${cats.map((c) => html`<h3 class="tile-cat">${c}</h3><div class="tile-grid">${ps.filter((p) => (p.category || 'Outros') === c).map(tileOf)}</div>`)}`;
 }
+const barHtml = (b) => { const items = cartItems(b); const n = items.reduce((s, x) => s + x.qty, 0); const gross = items.reduce((s, { p, qty }) => s + p.priceCents * qty, 0); return n ? html`<span><strong>${n} ${n === 1 ? 'item' : 'itens'}</strong> · ${formatBRL(gross)}</span><button type="button" class="btn btn--primary" data-action="hoje-review">Revisar e registrar</button>` : ''; };
 
 export function render() {
-  if (scopeId() === null) return needBusiness('Vendas do dia');
+  if (scopeId() === null) return needBusiness('Pedidos');
   const b = activeBusiness(); const channels = ensureCart(b); const day = todayISO();
   const live = state.db.sales.filter((s) => s.businessId === b.id && dayOf(s.at) === day && !isCancelled(s)); const rev = live.reduce((s, x) => s + saleTotals(x).netRevenueCents, 0);
-  if (!channels.length) return html`<div class="stack">${pageHead('Vendas do dia', b.name)}<div class="card">${emptyState({ ico: 'percent', title: 'Ative ao menos um canal de venda', text: 'Escolha onde você vende e informe as taxas em “Canais e taxas”.', action: html`<a class="btn btn--primary" href="#/canais">Ir para Canais e taxas</a>` })}</div></div>`;
-  return html`<div class="stack">${pageHead(`Vendas de hoje`, `${b.name} · ${formatDate(day)}`, html`<a class="btn" href="#/resumo-dia">${icon('chart', { size: 18 })}Resumo do dia</a>`)}
+  if (!channels.length) return html`<div class="stack">${pageHead('Pedidos', b.name)}<div class="card">${emptyState({ ico: 'percent', title: 'Ative ao menos um canal de venda', text: 'Escolha onde você vende e informe as taxas em “Canais e taxas”.', action: html`<a class="btn btn--primary" href="#/canais">Ir para Canais e taxas</a>` })}</div></div>`;
+  return html`<div class="stack">${pageHead('Pedidos', `${b.name} · ${formatDate(day)}`, html`<a class="btn" href="#/resumo-dia">${icon('chart', { size: 18 })}Resumo do dia</a><a class="btn" href="#/vendas">${icon('history', { size: 18 })}Histórico de vendas</a>`)}
+    <div id="hoje-last">${lastHtml()}</div>
     <div class="grid grid--kpi">${kpi({ tone: 'navy', label: 'Vendido hoje', ico: 'wallet', value: formatBRL(rev), foot: 'Após descontos, sem as vendas canceladas' })}${kpi({ label: 'Pedidos', ico: 'cart', value: String(live.length), foot: live.length ? 'Registrados hoje' : 'Nenhum ainda' })}${kpi({ label: 'Ticket médio', ico: 'tag', value: formatBRL(live.length ? Math.round(rev / live.length) : 0), foot: 'Valor médio por pedido' })}</div>
-    <div class="today-grid"><section class="card"><div class="card__body"><h2 class="card__title">Toque no produto para adicionar</h2><div id="hoje-tiles">${tilesHtml(b)}</div></div></section>
-      <section class="card today-cart"><div class="card__body" id="hoje-cart">${cartHtml(b, channels)}</div></section></div>
-    <section class="card"><div class="card__body"><div class="row row--between"><h2 class="card__title">Vendas de hoje</h2><a href="#/vendas">Ver todas as vendas</a></div><div id="hoje-list">${listHtml(b, day)}</div></div></section></div>`;
+    <div class="today-grid"><section class="card"><div class="card__body"><h2 class="card__title">Produtos de ${b.name}</h2>
+        <div class="field mt-3"><label class="visually-hidden" for="h-search">Buscar produto</label><div class="input-affix"><span>${icon('search', { size: 16 })}</span><input class="input" type="search" id="h-search" placeholder="Buscar produto" value="${cart.search}" data-live-input="hoje-search"></div></div>
+        <div id="hoje-tiles">${tilesHtml(b)}</div></div></section>
+      <section class="card today-cart" id="hoje-cart-card"><div class="card__body" id="hoje-cart">${cartHtml(b, channels)}</div></section></div>
+    <div class="cartbar no-print" id="hoje-bar">${barHtml(b)}</div></div>`;
+}
+function lastHtml() {
+  const s = cart.last && state.db.sales.find((x) => x.id === cart.last); if (!s) return '';
+  return html`<div class="banner banner--ok" role="status">${icon('check', { size: 18 })}<div><strong>Pedido #${s.number} registrado</strong> · ${formatBRL(saleTotals(s).netRevenueCents)}${isCancelled(s) ? ' (cancelado)' : ''}. <button type="button" class="linklike" data-action="sale-detail" data-id="${s.id}">Ver, editar ou cancelar</button></div></div>`;
 }
 
 /* ---------- eventos ---------- */
-const refreshCart = () => { const b = activeBusiness(); const ch = ensureCart(b); const c = document.getElementById('hoje-cart'); if (c) c.innerHTML = String(cartHtml(b, ch)); const t = document.getElementById('hoje-tiles'); if (t) t.innerHTML = String(tilesHtml(b)); };
+const refreshCart = () => { const b = activeBusiness(); const ch = ensureCart(b); const c = document.getElementById('hoje-cart'); if (c) c.innerHTML = String(cartHtml(b, ch)); const t = document.getElementById('hoje-tiles'); if (t) t.innerHTML = String(tilesHtml(b)); const bar = document.getElementById('hoje-bar'); if (bar) bar.innerHTML = String(barHtml(b)); };
+lives['hoje-search'] = (el) => { cart.search = el.value; const b = activeBusiness(); const t = document.getElementById('hoje-tiles'); if (t) t.innerHTML = String(tilesHtml(b)); };
+actions['hoje-review'] = () => { const c = document.getElementById('hoje-cart-card'); c?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); };
 actions['hoje-add'] = (el) => { cart.qty[el.dataset.id] = (cart.qty[el.dataset.id] ?? 0) + 1; refreshCart(); };
 actions['hoje-sub'] = (el) => { cart.qty[el.dataset.id] = Math.max(0, (cart.qty[el.dataset.id] ?? 0) - 1); refreshCart(); };
 actions['hoje-clear'] = () => { cart.qty = {}; cart.discount = ''; refreshCart(); };
@@ -90,8 +101,8 @@ actions['hoje-submit'] = () => {
   const gross = items.reduce((s, { p, qty }) => s + p.priceCents * qty, 0); const disc = cart.discount ? parseBRL(cart.discount) : 0;
   if (disc === null || disc > gross) { toast('Confira o desconto: ele não pode passar do total do pedido.', 'error'); return; }
   const day = todayISO();
-  saveSale({ businessId: b.id, at: toISODateTime(new Date()), channelId: cart.channelId, paymentMethod: cart.payment, items: items.map(({ p, qty }) => ({ productId: p.id, qty, unitPriceCents: p.priceCents })), discountCents: disc, notes: '', delivery: cart.delivery && canDeliver(b), motoboyId: cart.motoboyId,
+  const sale = saveSale({ businessId: b.id, at: toISODateTime(new Date()), channelId: cart.channelId, paymentMethod: cart.payment, items: items.map(({ p, qty }) => ({ productId: p.id, qty, unitPriceCents: p.priceCents })), discountCents: disc, notes: '', delivery: cart.delivery && canDeliver(b), motoboyId: cart.motoboyId,
     receipt: cart.pending ? { status: 'pending', expectedOn: addDays(day, 1) } : { status: 'received', receivedOn: day } });
   cart.qty = {}; cart.discount = ''; cart.pending = cart.payment === 'Pago no aplicativo';
-  toast('Venda registrada nesta demonstração.'); emit();
+  cart.last = sale.id; toast(`Pedido #${sale.number} registrado nesta demonstração.`); emit(); window.scrollTo({ top: 0 });
 };

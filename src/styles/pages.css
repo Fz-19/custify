@@ -100,3 +100,10 @@ ul.plain { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
 .rd-kpis .hbar { margin-top: var(--s-2); }
 @media print { .today-cart { position: static; } }
 .rd-row .sub, .list__row--btn .sub { display: block; }
+.tile-cat { margin: var(--s-4) 0 0; font-size: var(--fs-sm); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+.linklike { background: none; border: 0; padding: 0; font: inherit; color: var(--link); text-decoration: underline; cursor: pointer; }
+.cartbar { display: none; }
+@media (max-width: 1023px) {
+  .cartbar:not(:empty) { display: flex; position: fixed; z-index: 25; left: 0; right: 0; bottom: calc(var(--bottomnav-h) + env(safe-area-inset-bottom)); justify-content: space-between; align-items: center; gap: var(--s-3); padding: var(--s-3) max(16px, env(safe-area-inset-left)) var(--s-3) max(16px, env(safe-area-inset-right)); background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -6px 18px rgba(7, 20, 38, .12); }
+  .today-grid { padding-bottom: 72px; }
+}
