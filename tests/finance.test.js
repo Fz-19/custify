@@ -294,3 +294,24 @@ test('resumo desconta motoboy e diárias do lucro, por estabelecimento', () => {
   const c = summarize({ sales, businesses, range, businessId: 'c', today: '2026-12-31' });
   assert.equal(c.laborCents, 0);
 });
+
+/* ---- comprovante do dia ---- */
+import { dayStatement } from '../src/lib/finance.js';
+test('comprovante do motoboy: diária + entregas dele no dia (valor gravado em cada venda)', () => {
+  const moto = { id: 'm1', kind: 'motoboy', dailyCents: 6000 };
+  const sales = [
+    saleBase({ id: 'a', number: 1, at: '2026-12-10T19:30', delivery: true, deliveryCostCents: 600, motoboyId: 'm1' }),
+    saleBase({ id: 'b', number: 2, at: '2026-12-10T20:10', delivery: true, deliveryCostCents: 700, motoboyId: 'm1' }),
+    saleBase({ id: 'c', number: 3, at: '2026-12-10T20:15', delivery: true, deliveryCostCents: 600, motoboyId: 'outro' }),
+    saleBase({ id: 'd', number: 4, at: '2026-12-10T21:00', delivery: true, deliveryCostCents: 600, motoboyId: 'm1', status: 'cancelled' }),
+    saleBase({ id: 'e', number: 5, at: '2026-12-11T12:00', delivery: true, deliveryCostCents: 600, motoboyId: 'm1' }),
+  ];
+  const r = dayStatement({ person: moto, date: '2026-12-10', sales });
+  assert.equal(r.deliveries.length, 2); assert.equal(r.deliveriesCents, 1300); assert.equal(r.dailyCents, 6000); assert.equal(r.totalCents, 7300);
+  assert.equal(dayStatement({ person: moto, date: '2026-12-10', sales, worked: false }).totalCents, 1300);
+});
+test('comprovante do diarista: só a diária, e zero se não trabalhou', () => {
+  const p = { id: 'd1', kind: 'diarista', dailyCents: 8000 };
+  assert.equal(dayStatement({ person: p, date: '2026-12-10', sales: [] }).totalCents, 8000);
+  assert.equal(dayStatement({ person: p, date: '2026-12-10', sales: [], worked: false }).totalCents, 0);
+});

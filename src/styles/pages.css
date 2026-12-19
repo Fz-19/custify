@@ -65,3 +65,8 @@
 .steps__now { margin: 0 0 var(--s-2); font-size: var(--fs-sm); color: var(--text-muted); }
 @media (min-width: 641px) { .steps__now { display: none; } }
 ul.plain { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+
+/* Comprovante do dia */
+.receipt__head { display: flex; justify-content: space-between; gap: var(--s-3); align-items: flex-start; flex-wrap: wrap; }
+.receipt__note { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media print { .receipt { border: 1px solid #999; } }

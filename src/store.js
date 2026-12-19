@@ -90,10 +90,11 @@ export function saveSale(input, { id = null, recalc = false } = {}) {
   // Motoboy: o valor por entrega vigente fica gravado na venda (mudar depois não altera vendas antigas).
   const bizOps = opsOf(db.businesses.find((b) => b.id === (existing?.businessId ?? input.businessId)));
   const delivery = !!input.delivery;
+  const motoboyId = delivery ? (input.motoboyId || null) : null;
   const deliveryCostCents = !delivery ? 0 : existing && !recalc && !!existing.delivery === delivery ? (existing.deliveryCostCents ?? 0) : bizOps.motoboyPerDeliveryCents;
   if (!existing) {
     const biz = input.businessId; db.seq[biz] = (db.seq[biz] ?? 0) + 1;
-    const sale = { id: uid('s'), businessId: biz, number: db.seq[biz], at: input.at, channelId: input.channelId, paymentMethod: input.paymentMethod, status: 'completed', items, discountCents: input.discountCents, feesSnapshot, delivery, deliveryCostCents, receipt: input.receipt, notes: input.notes ?? '', createdAt: toISODateTime(new Date()), updatedAt: toISODateTime(new Date()), version: 1 };
+    const sale = { id: uid('s'), businessId: biz, number: db.seq[biz], at: input.at, channelId: input.channelId, paymentMethod: input.paymentMethod, status: 'completed', items, discountCents: input.discountCents, feesSnapshot, delivery, deliveryCostCents, motoboyId, receipt: input.receipt, notes: input.notes ?? '', createdAt: toISODateTime(new Date()), updatedAt: toISODateTime(new Date()), version: 1 };
     db.sales.push(sale); db.stock.push(...consumptionFor(sale));
     log('sale', sale.id, biz, 'criada', `Venda #${sale.number} registrada (${formatBRL(saleTotals(sale).netRevenueCents)}).`);
     return sale;
@@ -105,7 +106,7 @@ export function saveSale(input, { id = null, recalc = false } = {}) {
   if (before.receipt.status !== input.receipt.status) changes.push({ field: 'Recebimento', from: before.receipt.status === 'received' ? 'Recebido' : 'A receber', to: input.receipt.status === 'received' ? 'Recebido' : 'A receber' });
   if (!!before.delivery !== delivery || (before.deliveryCostCents ?? 0) !== deliveryCostCents) changes.push({ field: 'Entrega com motoboy', from: before.delivery ? formatBRL(before.deliveryCostCents ?? 0) : 'Não', to: delivery ? formatBRL(deliveryCostCents) : 'Não' });
   if (recalc) changes.push({ field: 'Taxas e custos', from: 'Valores gravados na venda', to: 'Recalculados com os valores atuais' });
-  Object.assign(existing, { at: input.at, channelId: input.channelId, paymentMethod: input.paymentMethod, discountCents: input.discountCents, notes: input.notes ?? '', items, feesSnapshot, delivery, deliveryCostCents, receipt: input.receipt, updatedAt: toISODateTime(new Date()), version: existing.version + 1 });
+  Object.assign(existing, { at: input.at, channelId: input.channelId, paymentMethod: input.paymentMethod, discountCents: input.discountCents, notes: input.notes ?? '', items, feesSnapshot, delivery, deliveryCostCents, motoboyId, receipt: input.receipt, updatedAt: toISODateTime(new Date()), version: existing.version + 1 });
   reverseConsumption(existing.id); db.stock.push(...consumptionFor(existing));
   log('sale', existing.id, existing.businessId, 'editada', changes.length ? `Venda #${existing.number} editada.` : `Venda #${existing.number} salva sem alterações.`, changes);
   return existing;
@@ -186,9 +187,9 @@ const EMPTY_FEES = { configured: false, commissionBp: 0, commissionBase: 'net', 
  * Cria o estabelecimento já com tudo que o dono informou no cadastro:
  * taxas de cada canal, motoboy, diárias, ingredientes e o primeiro produto (ficha técnica).
  */
-export function createBusiness({ name, category, city, channelKeys, fees = {}, ops = {}, ingredients: ingInputs = [], product = null }) {
+export function createBusiness({ name, category, city, logo = '', channelKeys, fees = {}, ops = {}, ingredients: ingInputs = [], product = null }) {
   const db = state.db; const id = uid('b');
-  const b = { id, name, category, city: city ?? '', createdOn: today(), ops: { configured: ops.configured !== false, motoboyPerDeliveryCents: ops.motoboyPerDeliveryCents ?? 0, staff: (ops.staff ?? []).map((p) => ({ id: uid('st'), role: p.role, dailyCents: p.dailyCents, daysPerWeek: p.daysPerWeek })) } };
+  const b = { id, name, category, city: city ?? '', logo, createdOn: today(), ops: { configured: ops.configured !== false, motoboyPerDeliveryCents: ops.motoboyPerDeliveryCents ?? 0, staff: (ops.staff ?? []).map((p) => ({ id: uid('st'), name: p.name, kind: p.kind ?? 'diarista', role: p.role ?? '', dailyCents: p.dailyCents ?? 0, daysPerWeek: p.daysPerWeek })) } };
   db.businesses.push(b); db.seq[id] = 0;
   for (const cat of CHANNEL_CATALOG) {
     const f = fees[cat.key] ? { ...EMPTY_FEES, ...fees[cat.key] } : { ...EMPTY_FEES };
@@ -210,10 +211,10 @@ export function createBusiness({ name, category, city, channelKeys, fees = {}, o
 /** Atualiza motoboy e diárias. Vale daqui para frente: vendas já feitas guardam o valor da época. */
 export function updateBusinessOps(id, ops) {
   const b = state.db.businesses.find((x) => x.id === id); const before = opsOf(b);
-  b.ops = { configured: true, motoboyPerDeliveryCents: ops.motoboyPerDeliveryCents, staff: ops.staff.map((p) => ({ id: p.id ?? uid('st'), role: p.role, dailyCents: p.dailyCents, daysPerWeek: p.daysPerWeek })) };
+  b.ops = { configured: true, motoboyPerDeliveryCents: ops.motoboyPerDeliveryCents, staff: ops.staff.map((p) => ({ id: p.id ?? uid('st'), name: p.name, kind: p.kind ?? 'diarista', role: p.role ?? '', dailyCents: p.dailyCents ?? 0, daysPerWeek: p.daysPerWeek })) };
   const changes = [];
   if (before.motoboyPerDeliveryCents !== b.ops.motoboyPerDeliveryCents) changes.push({ field: 'Motoboy por entrega', from: formatBRL(before.motoboyPerDeliveryCents), to: formatBRL(b.ops.motoboyPerDeliveryCents) });
-  const txt = (a) => a.map((p) => `${p.role} ${formatBRL(p.dailyCents)} × ${p.daysPerWeek} d/sem`).join('; ') || 'Ninguém';
+  const txt = (a) => a.map((p) => `${p.name ?? p.role} (${p.kind === 'motoboy' ? 'motoboy' : 'diarista'}) ${formatBRL(p.dailyCents)} × ${p.daysPerWeek} d/sem`).join('; ') || 'Ninguém';
   if (txt(before.staff) !== txt(b.ops.staff)) changes.push({ field: 'Diárias da equipe', from: txt(before.staff), to: txt(b.ops.staff) });
   log('business', id, id, 'editada', 'Equipe e entregas atualizadas (vale só daqui para frente).', changes);
 }

@@ -2,7 +2,7 @@
 import { html, raw } from './lib/html.js';
 import { icon } from './ui/icons.js';
 import { state, subscribe, emit, activeBusiness, setActiveBusiness, summary, ingredients as _i, ingredientBalance } from './store.js';
-import { actions, forms, lives, demoBanner, toast, openDialog, closeDialog, errorState, loadingState, emptyState, initials } from './ui/kit.js';
+import { actions, forms, lives, demoBanner, toast, openDialog, closeDialog, errorState, loadingState, emptyState, initials, bizMark } from './ui/kit.js';
 import { payables } from './lib/finance.js';
 import { toISODate } from './lib/dates.js';
 import { stockStatus } from './lib/finance.js';
@@ -20,12 +20,13 @@ import * as reports from './pages/reports.js';
 import * as businesses from './pages/businesses.js';
 import * as settings from './pages/settings.js';
 import * as operation from './pages/operation.js';
+import * as receipts from './pages/receipts.js';
 
 const NAV = [
   ['painel', 'Painel', 'home'], ['vendas', 'Vendas', 'cart'], ['produtos', 'Produtos', 'box'], ['ingredientes', 'Ingredientes', 'layers'], ['estoque', 'Estoque', 'truck'],
-  ['despesas', 'Despesas', 'receipt'], ['canais', 'Canais e taxas', 'percent'], ['operacao', 'Equipe e entregas', 'users'], ['relatorios', 'Relatórios', 'chart'], ['deliverys', 'Meus deliverys', 'store'], ['configuracoes', 'Configurações', 'sliders'],
+  ['despesas', 'Despesas', 'receipt'], ['canais', 'Canais e taxas', 'percent'], ['operacao', 'Equipe e entregas', 'users'], ['comprovantes', 'Comprovantes', 'file'], ['relatorios', 'Relatórios', 'chart'], ['deliverys', 'Meus deliverys', 'store'], ['configuracoes', 'Configurações', 'sliders'],
 ];
-const PAGES = { painel: dashboard, vendas: sales, produtos: products, ingredientes: ingredients, estoque: inventory, despesas: expenses, canais: channels, operacao: operation, relatorios: reports, deliverys: businesses, configuracoes: settings };
+const PAGES = { painel: dashboard, vendas: sales, produtos: products, ingredientes: ingredients, estoque: inventory, despesas: expenses, canais: channels, operacao: operation, comprovantes: receipts, relatorios: reports, deliverys: businesses, configuracoes: settings };
 const PUBLIC = { entrar: auth.login, cadastro: auth.signup, 'recuperar-senha': auth.reset };
 const ui = { menu: null };
 export const session = { get signedIn() { try { return sessionStorage.getItem('custify.demo.session') === '1'; } catch { return false; } }, set signedIn(v) { try { v ? sessionStorage.setItem('custify.demo.session', '1') : sessionStorage.removeItem('custify.demo.session'); } catch { /* ignora */ } } };
@@ -60,7 +61,7 @@ function bizMenu() {
   return html`<div class="menu" role="menu" aria-label="Escolher estabelecimento"><div class="menu__title">Visualizar</div>
     <button class="menu__item" role="menuitemradio" aria-checked="${act === 'all'}" data-action="set-business" data-id="all"><span class="biz-dot">${icon('layers', { size: 18 })}</span><span><strong>Todos os negócios</strong><small>Painel consolidado</small></span></button>
     <div class="menu__sep"></div><div class="menu__title">Meus estabelecimentos</div>
-    ${state.db.businesses.map((b) => html`<button class="menu__item" role="menuitemradio" aria-checked="${act === b.id}" data-action="set-business" data-id="${b.id}"><span class="biz-dot">${icon('store', { size: 18 })}</span><span><strong>${b.name}</strong><small>${b.category}</small></span></button>`)}
+    ${state.db.businesses.map((b) => html`<button class="menu__item" role="menuitemradio" aria-checked="${act === b.id}" data-action="set-business" data-id="${b.id}">${bizMark(b)}<span><strong>${b.name}</strong><small>${b.category}</small></span></button>`)}
     <div class="menu__sep"></div><a class="menu__item" role="menuitem" href="#/deliverys">${icon('sliders', { size: 18 })}Gerenciar deliverys</a><a class="menu__item" role="menuitem" href="#/comecar">${icon('plus', { size: 18 })}Adicionar estabelecimento</a></div>`;
 }
 function topbar() {
@@ -78,7 +79,7 @@ function topbar() {
 }
 function bottomnav(cur) {
   const items = [['painel', 'Painel', 'home'], ['vendas', 'Vendas', 'cart'], ['despesas', 'Despesas', 'receipt'], ['relatorios', 'Relatórios', 'chart']];
-  return html`${items.map(([k, l, ico]) => html`<a href="#/${k}" ${cur === k ? raw('aria-current="page"') : ''}>${icon(ico, { size: 22 })}<span>${l}</span></a>`)}<button type="button" data-action="more" ${['produtos', 'ingredientes', 'estoque', 'canais', 'operacao', 'deliverys', 'configuracoes'].includes(cur) ? raw('aria-current="page"') : ''}>${icon('more', { size: 22 })}<span>Mais</span></button>`;
+  return html`${items.map(([k, l, ico]) => html`<a href="#/${k}" ${cur === k ? raw('aria-current="page"') : ''}>${icon(ico, { size: 22 })}<span>${l}</span></a>`)}<button type="button" data-action="more" ${['produtos', 'ingredientes', 'estoque', 'canais', 'operacao', 'comprovantes', 'deliverys', 'configuracoes'].includes(cur) ? raw('aria-current="page"') : ''}>${icon('more', { size: 22 })}<span>Mais</span></button>`;
 }
 function pageBody(mod, sub) {
   if (state.demoState === 'carregando') return loadingState();

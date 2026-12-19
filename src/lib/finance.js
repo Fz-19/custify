@@ -145,6 +145,21 @@ export function staffCostForRange(staff, range, today, startOn = null) {
   return total;
 }
 
+/**
+ * Comprovante de ganhos de uma pessoa da equipe em um dia.
+ *  - diária (se trabalhou naquele dia) + entregas feitas por ela (motoboy), com o valor gravado em cada venda.
+ * Vendas canceladas não contam.
+ */
+export function dayStatement({ person, date, sales, worked = true }) {
+  const deliveries = person.kind === 'motoboy'
+    ? sales.filter((s) => !isCancelled(s) && s.delivery && s.motoboyId === person.id && dayOf(s.at) === date)
+      .sort((a, b) => (a.at < b.at ? -1 : 1)).map((s) => ({ saleId: s.id, number: s.number, at: s.at, cents: s.deliveryCostCents ?? 0 }))
+    : [];
+  const dailyCents = worked ? (person.dailyCents ?? 0) : 0;
+  const deliveriesCents = deliveries.reduce((sum, d) => sum + d.cents, 0);
+  return { dailyCents, deliveries, deliveriesCents, totalCents: dailyCents + deliveriesCents };
+}
+
 /* ---------- Resumo de um período ---------- */
 
 /**

@@ -4,6 +4,7 @@
 import { html, raw } from '../lib/html.js';
 import { actions, forms, lives, field, moneyField, pctField, selectField, checkField, banner, showErrors, formData, toast } from '../ui/kit.js';
 import { icon } from '../ui/icons.js';
+import { logoPicker } from '../ui/logo.js';
 import { BUSINESS_CATEGORIES, CHANNEL_CATALOG } from '../data/demo.js';
 import { createBusiness, setActiveBusiness } from '../store.js';
 import { required } from '../lib/validate.js';
@@ -16,11 +17,11 @@ export const init = (d) => { deps = d; };
 
 const STEPS = ['Negócio', 'Região', 'Canais', 'Taxas', 'Equipe', 'Insumos', 'Produto', 'Revisão'];
 const PURCHASE_UNITS = ['kg', 'g', 'l', 'ml', 'un'];
-const blankStaff = () => ({ role: '', daily: '', days: '5' });
+const blankStaff = () => ({ name: '', kind: 'diarista', daily: '', days: '5' });
 const blankIng = () => ({ tmpId: `n${++seq}`, name: '', unit: 'kg', price: '' });
 const blankLine = () => ({ tmpId: '', qty: '', unit: 'g' });
 let seq = 0;
-const fresh = () => ({ step: 1, skip: {}, noMoto: false, noStaff: false, name: '', category: 'Pizzaria', city: '', channels: ['ifood', 'whatsapp', 'retirada'], fees: {}, motoboy: '', staff: [blankStaff()], ings: [blankIng(), blankIng(), blankIng()], prod: { name: '', category: '', price: '', yieldQty: '1', lossPct: '', packaging: '', lines: [blankLine(), blankLine()] } });
+const fresh = () => ({ step: 1, logo: '', skip: {}, noMoto: false, noStaff: false, name: '', category: 'Pizzaria', city: '', channels: ['ifood', 'whatsapp', 'retirada'], fees: {}, motoboy: '', staff: [blankStaff()], ings: [blankIng(), blankIng(), blankIng()], prod: { name: '', category: '', price: '', yieldQty: '1', lossPct: '', packaging: '', lines: [blankLine(), blankLine()] } });
 let draft = fresh();
 const rerender = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
 const num = (v) => Number(String(v ?? '').replace(',', '.'));
@@ -31,12 +32,12 @@ function capture(f) {
   if (draft.step === 1) Object.assign(draft, { name: g('name').trim(), category: g('category'), city: g('city').trim() });
   if (draft.step === 3) draft.channels = [...f.querySelectorAll('input[name=ch]:checked')].map((i) => i.value);
   if (draft.step === 4) for (const k of draft.channels) draft.fees[k] = { commission: g(`fee_${k}_commission`), payment: g(`fee_${k}_payment`), fixed: g(`fee_${k}_fixed`), monthly: g(`fee_${k}_monthly`), none: !!f.elements[`fee_${k}_none`]?.checked };
-  if (draft.step === 5) { draft.noMoto = !!f.elements.noMoto?.checked; draft.noStaff = !!f.elements.noStaff?.checked; draft.motoboy = g('motoboy'); draft.staff = draft.staff.map((_, i) => ({ role: g(`st_role_${i}`), daily: g(`st_daily_${i}`), days: g(`st_days_${i}`) || '5' })); }
+  if (draft.step === 5) { draft.noMoto = !!f.elements.noMoto?.checked; draft.noStaff = !!f.elements.noStaff?.checked; draft.motoboy = g('motoboy'); draft.staff = draft.staff.map((_, i) => ({ name: g(`st_name_${i}`), kind: g(`st_kind_${i}`) || 'diarista', daily: g(`st_daily_${i}`), days: g(`st_days_${i}`) || '5' })); }
   if (draft.step === 6) draft.ings = draft.ings.map((it, i) => ({ tmpId: it.tmpId, name: g(`in_name_${i}`), unit: g(`in_unit_${i}`) || 'kg', price: g(`in_price_${i}`) }));
   if (draft.step === 7) { const p = draft.prod; Object.assign(p, { name: g('p_name'), category: g('p_category'), price: g('p_price'), yieldQty: g('p_yield') || '1', lossPct: g('p_loss'), packaging: g('p_pack') }); p.lines = p.lines.map((_, i) => ({ tmpId: g(`l_ing_${i}`), qty: g(`l_qty_${i}`), unit: g(`l_unit_${i}`) || 'g' })); }
 }
 const validIngs = () => draft.ings.filter((i) => i.name.trim() && (parseBRL(i.price) ?? 0) > 0).map((i) => ({ tmpId: i.tmpId, name: i.name.trim(), unit: i.unit, priceCents: parseBRL(i.price) }));
-const staffValid = () => draft.staff.filter((p) => p.role.trim() && (parseBRL(p.daily) ?? 0) > 0).map((p) => ({ role: p.role.trim(), dailyCents: parseBRL(p.daily), daysPerWeek: Number(p.days) }));
+const staffValid = () => draft.staff.filter((p) => p.name.trim() && ((parseBRL(p.daily) ?? 0) > 0 || p.kind === 'motoboy')).map((p) => ({ name: p.name.trim(), kind: p.kind, role: '', dailyCents: parseBRL(p.daily) ?? 0, daysPerWeek: Number(p.days) }));
 const staffMonth = () => staffValid().reduce((s, p) => s + Math.round((p.dailyCents * p.daysPerWeek * 30) / 7), 0);
 
 /** Calcula o custo do produto do rascunho com os ingredientes informados até agora. */
@@ -67,7 +68,7 @@ function stepBody(s) {
   if (s === 1) return html`<h1>Vamos cadastrar seu delivery</h1><p class="muted">Você poderá adicionar outros estabelecimentos depois.</p><div class="form">
       ${field({ name: 'name', label: 'Nome do estabelecimento', required: true, value: draft.name, placeholder: 'Ex.: Pizzaria do Guga', maxlength: 80 })}
       ${selectField({ name: 'category', label: 'Categoria', options: BUSINESS_CATEGORIES.map((c) => [c, c]), value: draft.category, required: true })}
-      ${field({ name: 'city', label: 'Cidade e estado (opcional)', value: draft.city, placeholder: 'Ex.: Campo Grande, MS' })}</div>`;
+      ${field({ name: 'city', label: 'Cidade e estado (opcional)', value: draft.city, placeholder: 'Ex.: Campo Grande, MS' })}${logoPicker(draft.logo, (v) => { draft.logo = v; })}</div>`;
   if (s === 2) return html`<h1>Moeda e região</h1><p class="muted">O Custify usa o padrão brasileiro. Esta configuração é fixa por enquanto.</p><div class="form-grid form-grid--2">
       <div class="field"><label for="x-cur">Moeda</label><select class="select" id="x-cur" disabled><option>Real brasileiro (R$)</option></select></div>
       <div class="field"><label for="x-tz">Fuso horário</label><select class="select" id="x-tz" disabled><option>Brasília (UTC−3)</option></select><div class="field__hint">Define onde “termina” o dia nos relatórios.</div></div>
@@ -83,8 +84,8 @@ function stepBody(s) {
         : banner('info', 'Você não marcou nenhum canal. Volte e escolha onde vende, ou continue e configure depois.')}`;
   if (s === 5) return html`<h1>Entrega e equipe</h1><p class="muted">Custos do dia a dia que entram no lucro.</p>${mandatory(5)}
       <fieldset class="fieldset"><legend>Motoboy</legend>${moneyField({ name: 'motoboy', label: 'Valor pago ao motoboy por entrega', value: draft.motoboy, hint: 'Em cada venda você marca se houve entrega. Se o motoboy recebe diária, cadastre abaixo.' })}${checkField({ name: 'noMoto', label: 'Não pago motoboy por entrega', checked: draft.noMoto })}</fieldset>
-      <fieldset class="fieldset"><legend>Diárias da equipe</legend><div class="lines">${draft.staff.map((p, i) => html`<div class="line-item">
-        ${field({ name: `st_role_${i}`, label: 'Função ou nome', value: p.role, placeholder: 'Ex.: Chapeiro, Ajudante' })}${moneyField({ name: `st_daily_${i}`, label: 'Diária', value: p.daily })}
+      <fieldset class="fieldset"><legend>Equipe (diaristas e motoboys)</legend><p class="field__hint">Cadastre cada pessoa pelo nome. Assim você emite o comprovante de ganhos do dia de cada uma.</p><div class="lines mt-3">${draft.staff.map((p, i) => html`<div class="line-item line-item--staff">
+        ${field({ name: `st_name_${i}`, label: 'Nome da pessoa', value: p.name, placeholder: 'Ex.: João' })}${selectField({ name: `st_kind_${i}`, label: 'Tipo', value: p.kind, options: [['diarista', 'Diarista'], ['motoboy', 'Motoboy']] })}${moneyField({ name: `st_daily_${i}`, label: 'Diária', value: p.daily, hint: p.kind === 'motoboy' ? 'Pode ficar em branco (recebe por entrega).' : '' })}
         ${selectField({ name: `st_days_${i}`, label: 'Dias por semana', value: p.days, options: [1, 2, 3, 4, 5, 6, 7].map((n) => [String(n), String(n)]) })}
         ${draft.staff.length > 1 ? html`<button type="button" class="icon-btn rm" data-action="onb-rm-staff" data-i="${i}" aria-label="Remover pessoa ${i + 1}">${icon('trash')}</button>` : ''}</div>`)}</div>
         <div class="mt-3">${checkField({ name: 'noStaff', label: 'Não tenho pessoas que recebem por diária', checked: draft.noStaff })}</div><div class="mt-3"><button type="button" class="btn btn--sm" data-action="onb-add-staff">${icon('plus', { size: 16 })}Adicionar pessoa</button></div>
@@ -114,10 +115,10 @@ function stepBody(s) {
   const feeTxt = (k) => { const f = draft.fees[k]; if (!f) return 'a configurar'; if (f.none) return 'sem taxas'; const parts = []; if (parsePct(f.commission || '') > 0) parts.push(`comissão ${formatPct(parsePct(f.commission))}`); if (parsePct(f.payment || '') > 0) parts.push(`pagamento ${formatPct(parsePct(f.payment))}`); if ((parseBRL(f.fixed) ?? 0) > 0) parts.push(`${formatBRL(parseBRL(f.fixed))} por pedido`); if ((parseBRL(f.monthly) ?? 0) > 0) parts.push(`mensalidade ${formatBRL(parseBRL(f.monthly))}`); return parts.join(' · ') || 'a configurar'; };
   const c = productCalc(); const motoboy = parseBRL(draft.motoboy) ?? 0; const st = staffValid();
   return html`<h1>Tudo certo?</h1><p class="muted">Confira antes de criar. Tudo pode ser editado depois.</p><dl class="kv">
-    <dt>Nome</dt><dd>${draft.name}</dd><dt>Categoria</dt><dd>${draft.category}</dd><dt>Cidade</dt><dd>${draft.city || '—'}</dd>
+    <dt>Nome</dt><dd>${draft.name}</dd><dt>Categoria</dt><dd>${draft.category}</dd><dt>Logo</dt><dd>${draft.logo ? html`<img class="biz-logo biz-logo--lg" src="${draft.logo}" alt="Logo escolhida">` : 'Sem logo (você pode adicionar depois)'}</dd><dt>Cidade</dt><dd>${draft.city || '—'}</dd>
     <dt>Canais e taxas</dt><dd>${chNames.length ? html`<ul class="plain">${draft.channels.map((k) => html`<li><strong>${CHANNEL_CATALOG.find((x) => x.key === k).name}:</strong> ${feeTxt(k)}</li>`)}</ul>` : 'Nenhum'}</dd>
     <dt>Motoboy</dt><dd>${motoboy ? `${formatBRL(motoboy)} por entrega` : 'Não informado'}</dd>
-    <dt>Diárias</dt><dd>${st.length ? html`${st.map((p) => html`${p.role}: ${formatBRL(p.dailyCents)} × ${p.daysPerWeek} dias/semana<br>`)}<em>Cerca de ${formatBRL(staffMonth())} por mês</em>` : 'Ninguém cadastrado'}</dd>
+    <dt>Diárias</dt><dd>${st.length ? html`${st.map((p) => html`${p.name} (${p.kind === 'motoboy' ? 'motoboy' : 'diarista'}): ${p.dailyCents ? `${formatBRL(p.dailyCents)} × ${p.daysPerWeek} dias/semana` : 'só por entrega'}<br>`)}<em>Cerca de ${formatBRL(staffMonth())} por mês</em>` : 'Ninguém cadastrado'}</dd>
     <dt>Ingredientes</dt><dd>${validIngs().length ? validIngs().map((i) => i.name).join(', ') : 'Nenhum'}</dd>
     <dt>Primeiro produto</dt><dd>${draft.prod.name && c.recipe.lines.length ? html`${draft.prod.name}: custo ${formatBRL(c.rc.costCents)}${c.price ? ` · preço ${formatBRL(c.price)} · margem ${formatPct(c.margin)}` : ''}` : 'Nenhum (você pode criar depois em Produtos)'}</dd></dl>
     ${pendingTxt().length ? banner('estimate', html`<strong>Você escolheu configurar depois:</strong> ${pendingTxt().join(', ')}. O Painel vai lembrar você, e o lucro aparece como estimado até lá.`, 'alert') : banner('info', 'Tudo configurado. Você pode editar qualquer item depois.')}`;
@@ -142,8 +143,8 @@ function validate(f) {
     for (const n of ['commission', 'payment']) if (x[n] && parsePct(x[n]) === null) e[`fee_${k}_${n}`] = 'Digite um percentual entre 0 e 100, como 12,5.';
     for (const n of ['fixed', 'monthly']) if (x[n] && parseBRL(x[n]) === null) e[`fee_${k}_${n}`] = 'Digite um valor em reais, como 1,50.'; }
   if (draft.step === 5) { if (draft.motoboy && parseBRL(draft.motoboy) === null) e.motoboy = 'Digite um valor em reais, como 6,00.'; else if (!draft.motoboy && !draft.noMoto) e.motoboy = 'Informe o valor por entrega ou marque “Não pago motoboy por entrega”.';
-    if (!draft.staff.some((p) => p.role.trim() || p.daily.trim()) && !draft.noStaff) e.st_role_0 = 'Cadastre ao menos uma pessoa ou marque “Não tenho pessoas que recebem por diária”.';
-    draft.staff.forEach((p, i) => { const any = p.role.trim() || p.daily.trim(); if (!any) return; if (!p.role.trim()) e[`st_role_${i}`] = 'Informe a função ou o nome.'; if ((parseBRL(p.daily) ?? 0) <= 0) e[`st_daily_${i}`] = 'Informe o valor da diária.'; }); }
+    if (!draft.staff.some((p) => p.name.trim() || p.daily.trim()) && !draft.noStaff) e.st_name_0 = 'Cadastre ao menos uma pessoa ou marque “Não tenho pessoas que recebem por diária”.';
+    draft.staff.forEach((p, i) => { const any = p.name.trim() || p.daily.trim(); if (!any) return; if (!p.name.trim()) e[`st_name_${i}`] = 'Informe o nome da pessoa.'; if (p.daily.trim() && parseBRL(p.daily) === null) e[`st_daily_${i}`] = 'Digite um valor em reais, como 80,00.'; else if (!p.daily.trim() && p.kind !== 'motoboy') e[`st_daily_${i}`] = 'Informe o valor da diária.'; }); }
   if (draft.step === 6 && !validIngs().length) e.in_name_0 = 'Informe ao menos um ingrediente com o preço pago.';
   if (draft.step === 6) draft.ings.forEach((it, i) => { const any = it.name.trim() || it.price.trim(); if (!any) return; if (!it.name.trim()) e[`in_name_${i}`] = 'Informe o nome.'; if ((parseBRL(it.price) ?? 0) <= 0) e[`in_price_${i}`] = 'Informe o preço pago.'; });
   if (draft.step === 7 && validIngs().length) { const p = draft.prod;
@@ -162,7 +163,7 @@ forms.onb = (f) => {
   delete draft.skip[draft.step];
   if (draft.step < STEPS.length) { draft.step++; return rerender(); }
   const c = productCalc(); const hasProduct = draft.prod.name.trim() && c.recipe.lines.length && c.price > 0;
-  const b = createBusiness({ name: draft.name, category: draft.category, city: draft.city, channelKeys: draft.channels, fees: feeNumbers(),
+  const b = createBusiness({ name: draft.name, category: draft.category, city: draft.city, logo: draft.logo, channelKeys: draft.channels, fees: feeNumbers(),
     ops: { configured: !draft.skip[5], motoboyPerDeliveryCents: parseBRL(draft.motoboy) ?? 0, staff: staffValid() }, ingredients: validIngs(),
     product: hasProduct ? { name: draft.prod.name.trim(), category: draft.prod.category.trim(), priceCents: c.price, lines: c.recipe.lines.map((l) => ({ tmpId: l.ingredientId, qty: l.qty, unit: l.unit })), yieldQty: c.recipe.yieldQty, lossBp: c.recipe.lossBp, packagingCents: c.recipe.packagingCents } : null });
   setActiveBusiness(b.id); draft = fresh();

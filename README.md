@@ -38,3 +38,5 @@ Envie a pasta inteira (menos `docs`, `tests`, `scripts`) para uma hospedagem est
 - Nova tela **Equipe e entregas** (menu lateral) para editar motoboy e diárias depois.
 - Na venda, a caixa **Entrega com motoboy** grava o valor da época na venda. O lucro desconta motoboy e diárias; diárias são estimativa (diária × dias por semana × dias do período, até hoje).
 - Mensalidade de canal informada no cadastro vira despesa fixa mensal.
+- **Equipe por nome:** cada diarista ou motoboy é cadastrado pelo nome. Na venda, escolhe-se quem fez a entrega. A tela **Comprovantes** gera o extrato de ganhos do dia (diária + entregas), com texto para copiar, link do WhatsApp e impressão/PDF. Não é registro de pagamento.
+- **Logo do estabelecimento:** enviada no cadastro (opcional) ou depois em Meus deliverys. Aceita PNG, JPG ou WebP (SVG é recusado por segurança) e é reduzida para 256 px.

@@ -120,3 +120,6 @@ export const confirmDialog = ({ title, text, confirmLabel, danger = true, onConf
 export const tabs = (items, current, action = 'tab') => html`<div class="tabs" role="tablist">${items.map(([k, l]) => html`<button class="tab" role="tab" aria-selected="${k === current}" data-action="${action}" data-tab="${k}">${l}</button>`)}</div>`;
 export const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 export const toneOf = (key) => { let h = 0; for (const c of String(key)) h = (h * 31 + c.charCodeAt(0)) % 6; return h + 1; };
+
+/** Marca do estabelecimento: a logo enviada, ou o ícone padrão. */
+export const bizMark = (b, size = 18) => (b?.logo ? html`<img class="biz-logo" src="${b.logo}" alt="">` : html`<span class="biz-dot">${icon('store', { size })}</span>`);

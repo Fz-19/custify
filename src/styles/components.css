@@ -252,3 +252,12 @@ dialog.dialog--side[open] { animation: slide-in .2s ease-out; }
 @media (max-width: 719px) { .kpi__value { font-size: clamp(1.05rem, 4.9vw, 1.5rem); white-space: nowrap; } .kpi { min-height: 112px; padding: 14px; } .kpi__label { font-size: var(--fs-xs); } }
 .money { white-space: nowrap; }
 @media (max-width: 719px) { .btn { white-space: normal; text-align: center; } }
+@media (min-width: 720px) { .line-item--staff { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) 90px 44px; } }
+
+/* Logo do estabelecimento */
+.biz-logo { width: 32px; height: 32px; border-radius: 9px; object-fit: contain; background: #fff; border: 1px solid var(--line); flex-shrink: 0; }
+.biz-logo--lg { width: 72px; height: 72px; border-radius: 14px; }
+.biz-logo--card { width: 44px; height: 44px; border-radius: 12px; }
+.logo-picker__row { display: flex; gap: var(--s-4); align-items: center; flex-wrap: wrap; }
+.logo-picker__preview { display: grid; place-items: center; }
+.logo-picker__preview[hidden] { display: none; }
