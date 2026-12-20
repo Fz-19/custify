@@ -98,7 +98,7 @@ function openProduct(id = null) {
   const dlg = openDialog({ title: p ? p.name : 'Novo produto', subtitle: 'Defina preço e custo. A ficha técnica calcula o custo a partir dos ingredientes.', size: 'wide', formName: 'product', body: bodyHtml(v), footer: html`${p ? html`<button type="button" class="btn btn--ghost" data-action="product-toggle" data-id="${p.id}">${p.status === 'active' ? 'Desativar' : 'Reativar'}</button>` : ''}${dialogFoot(p ? 'Salvar produto' : 'Criar produto')}`, labelId: 'prod-title' });
   dlg.querySelector('form')._v = v;
 }
-actions['product-toggle'] = (el) => { toggleProduct(el.dataset.id); closeDialog(el); toast('Status do produto alterado.'); emit(); };
+actions['product-toggle'] = (el) => { toggleProduct(el.dataset.id); const pr = state.db.products.find((x) => x.id === el.dataset.id); closeDialog(el); toast(pr.status === 'active' ? 'Produto ativado. Ele volta a aparecer em Pedidos.' : 'Produto desativado. Ele some de Pedidos, mas o histórico fica.'); emit(); };
 const withForm = (el, fn) => { const f = el.closest('form'); const v = read(f); fn(v); redraw(f, v); };
 actions['prod-add-line'] = (el) => withForm(el, (v) => v.lines.push({ ingredientId: '', qty: '', unit: 'g' }));
 actions['prod-rm-line'] = (el) => withForm(el, (v) => v.lines.splice(Number(el.dataset.i), 1));

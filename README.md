@@ -24,7 +24,7 @@ Login, cadastro e recuperação de senha (visuais) · Onboarding em 4 passos · 
 | Fonte Manrope, textos legais, planos e preços | pendente de decisão |
 
 ## Mapa do projeto e documentação
-Veja `docs/01-ETAPA-1-ARQUITETURA.md` (arquitetura, stack, riscos, pastas, perguntas), `docs/02-DESIGN-SYSTEM.md` e `docs/03-REGRAS-FINANCEIRAS.md`.
+Veja `docs/01-ETAPA-1-ARQUITETURA.md` (arquitetura, stack, riscos, pastas, perguntas), `docs/02-DESIGN-SYSTEM.md` e `docs/03-REGRAS-FINANCEIRAS.md` e `docs/04-ADR-001-BACKEND.md` (proposta do back-end real, aguardando suas decisões).
 
 ## Segurança já aplicada nesta etapa
 Texto sempre escapado (anti-XSS) · política de segurança de conteúdo (CSP) e demais cabeçalhos (`_headers` e `scripts/serve.mjs`) · sem scripts/estilos soltos no HTML · fonte e logo dentro do app (sem chamadas a terceiros) · CSV protegido contra injeção de fórmulas · nenhum segredo no código.

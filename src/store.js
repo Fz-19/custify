@@ -76,8 +76,24 @@ function reverseConsumption(saleId) {
 }
 const FIELD = { at: 'Data e hora', channelId: 'Canal', paymentMethod: 'Forma de pagamento', discountCents: 'Desconto', notes: 'Observações' };
 
+/** Confere uma venda ANTES de gravar. Regras que o servidor também vai aplicar na Etapa 3 (nunca confiar só na tela). */
+export function validateSaleInput(input, db = state.db) {
+  const int = (n) => Number.isInteger(n);
+  if (!db.channels.some((c) => c.id === input.channelId)) throw new Error('Canal de venda inválido.');
+  if (!Array.isArray(input.items) || !input.items.length) throw new Error('O pedido precisa de ao menos um item.');
+  for (const it of input.items) {
+    if (!db.products.some((p) => p.id === it.productId)) throw new Error('Produto inválido no pedido.');
+    if (!int(it.qty) || it.qty < 1 || it.qty > 999) throw new Error('Quantidade inválida.');
+    if (!int(it.unitPriceCents) || it.unitPriceCents < 0) throw new Error('Preço inválido.');
+  }
+  if (input.discountCents != null && (!int(input.discountCents) || input.discountCents < 0)) throw new Error('Desconto inválido.');
+  if (input.deliveryCostCents != null && (!int(input.deliveryCostCents) || input.deliveryCostCents < 0)) throw new Error('Valor da entrega inválido.');
+  if (input.stage != null && !(input.stage in STAGES)) throw new Error('Etapa do pedido inválida.');
+}
 export function saveSale(input, { id = null, recalc = false } = {}) {
+  validateSaleInput(input);
   const db = state.db; const ch = db.channels.find((c) => c.id === input.channelId); const ings = ingById();
+  input = { ...input, discountCents: Math.min(input.discountCents ?? 0, input.items.reduce((s, i) => s + i.qty * i.unitPriceCents, 0)) }; // desconto nunca passa do bruto
   const existing = id ? db.sales.find((s) => s.id === id) : null;
   const items = input.items.map((it) => {
     const keep = existing && !recalc ? existing.items.find((o) => o.productId === it.productId) : null;
@@ -118,6 +134,7 @@ export function cancelSale(id, reason) {
 }
 export const STAGES = { fazer: 'A fazer', pronto: 'Pronto', aguardando: 'Aguardando entrega', em_entrega: 'Em entrega', concluido: 'Concluído' };
 export function setOrderStage(id, stage, { motoboyId } = {}) {
+  if (!(stage in STAGES)) throw new Error('Etapa do pedido inválida.');
   const s = state.db.sales.find((x) => x.id === id); if (!s || s.status === 'cancelled') return;
   const from = s.stage ?? 'concluido'; s.stage = stage; if (motoboyId !== undefined) s.motoboyId = motoboyId || null;
   s.version += 1; s.updatedAt = toISODateTime(new Date());

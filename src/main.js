@@ -116,7 +116,7 @@ function renderTopbar() { const el = document.getElementById('topbar'); if (el) 
 
 /* ---------- ações globais ---------- */
 actions['close-dialog'] = (el) => closeDialog(el);
-actions.retry = () => { state.demoState = null; emit(); toast('Tela recarregada.', 'info'); };
+actions.retry = () => { state.demoState = null; emit(); toast('Dados atualizados.', 'info'); };
 actions['clear-demo-state'] = () => { state.demoState = null; emit(); };
 actions.menu = (el, e) => { const m = el.dataset.menu; ui.menu = ui.menu === m ? null : m; renderTopbar(); e.stopPropagation(); };
 actions['set-business'] = (el) => { ui.menu = null; setActiveBusiness(el.dataset.id); if (el.dataset.id !== 'all') go('hoje'); };
@@ -134,7 +134,7 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('change', (e) => { const el = e.target.closest('[data-action-change]'); if (el) actions[el.dataset.actionChange]?.(el, e); const lv = e.target.closest('[data-live]'); if (lv) lives[lv.dataset.live]?.(lv, e); });
 document.addEventListener('input', (e) => { const lv = e.target.closest('[data-live]'); if (lv) lives[lv.dataset.live]?.(lv, e); const lf = e.target.closest('[data-live-input]'); if (lf) lives[lf.dataset.liveInput]?.(lf, e); });
-document.addEventListener('submit', (e) => { const f = e.target.closest('[data-form]'); if (f) { e.preventDefault(); forms[f.dataset.form]?.(f, e); } });
+document.addEventListener('submit', (e) => { const f = e.target.closest('[data-form]'); if (f) { e.preventDefault(); try { forms[f.dataset.form]?.(f, e); } catch (err) { toast(err?.message || 'Não foi possível salvar. Confira os dados e tente de novo.', 'error'); } } });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.menu) { ui.menu = null; renderTopbar(); } });
 window.addEventListener('hashchange', () => { ui.menu = null; render(); });
 window.addEventListener('online', () => { state.offline = false; toast('Conexão restabelecida.', 'info'); emit(); });
