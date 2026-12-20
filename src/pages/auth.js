@@ -2,6 +2,7 @@
 import { html } from '../lib/html.js';
 import { icon } from '../ui/icons.js';
 import { actions, forms, field, banner, showErrors, formData, toast } from '../ui/kit.js';
+import { clearAll, resetDemo } from '../store.js';
 import { email, required, minLength, passwordStrength } from '../lib/validate.js';
 
 let deps = { go: (p) => { location.hash = '#/' + p; }, session: { signedIn: false } };
@@ -17,6 +18,8 @@ const googleBtn = (label) => html`<button type="button" class="btn btn--google b
 
 export function login() {
   return shell(html`<h1>Entrar no Custify</h1>
+    <div class="start-box"><strong>Testar agora</strong>
+      <div class="start-box__row"><button type="button" class="btn btn--primary" data-action="start-empty">Começar do zero</button><button type="button" class="btn" data-action="start-example">Ver com dados de exemplo</button></div></div>
     ${googleBtn('Entrar com Google')}<div class="auth__or">ou use seu e-mail</div>
     <form class="form" data-form="login" novalidate>
       <div class="banner banner--error" data-error-general hidden></div>
@@ -65,6 +68,8 @@ forms.reset = (f) => {
   if (!showErrors(f, errors)) return;
   document.getElementById('reset-ok').hidden = false;
 };
+actions['start-empty'] = () => { clearAll(); deps.session.signedIn = true; deps.go('comecar'); toast('Tudo vazio. Cadastre seu primeiro estabelecimento.', 'info'); };
+actions['start-example'] = () => { resetDemo(); deps.session.signedIn = true; deps.go('painel'); toast('Dados de exemplo carregados.', 'info'); };
 actions.google = () => { deps.session.signedIn = true; deps.go('painel'); toast('Modo demonstração: o login com Google ainda não está conectado.', 'info'); };
 actions['toggle-pw'] = (el) => { const inp = el.parentElement.querySelector('input'); const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; el.setAttribute('aria-label', show ? 'Ocultar senha' : 'Mostrar senha'); el.innerHTML = String(icon(show ? 'eyeOff' : 'eye')); };
 import { lives } from '../ui/kit.js';

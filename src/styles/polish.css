@@ -156,3 +156,7 @@ dialog::backdrop { background: rgba(7,20,38,.55); backdrop-filter: blur(2px); }
 /* Cabeçalho de cartão: título e botões quebram de linha em vez de empurrar a tela para o lado */
 .card__head { flex-wrap: wrap; } .card__head > * { min-width: 0; } .card__head .btn { white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+
+/* Entrada: atalho para testar */
+.start-box { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--blue-50); margin-bottom: var(--s-4); }
+.start-box__row { display: flex; flex-wrap: wrap; gap: 8px; } .start-box__row .btn { flex: 1 1 160px; }
