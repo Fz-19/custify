@@ -1,7 +1,8 @@
 // Campo "Logo do estabelecimento": escolher imagem, ver a prévia e remover.
 import { html } from '../lib/html.js';
 import { icon } from './icons.js';
-import { actions, lives } from './kit.js';
+import { actions, lives, initials } from './kit.js';
+import { state } from '../store.js';
 import { readLogo } from '../lib/image.js';
 
 let ctl = { value: '', onChange: () => {} };
@@ -26,3 +27,9 @@ lives['logo-file'] = async (el) => {
   catch (e) { el.value = ''; say(e.message, true); }
 };
 actions['logo-remove'] = () => { ctl.value = ''; ctl.onChange(''); const f = document.getElementById('logo-file'); if (f) f.value = ''; paint(); say('Logo removida.'); };
+
+/** Marca de um canal de venda: a logo enviada (vale para todos os canais de mesmo nome) ou as iniciais. */
+export function chanMark(name, tone = 1) {
+  const logo = state.db.channels.find((c) => c.name.toLowerCase() === String(name).toLowerCase() && c.logo)?.logo;
+  return logo ? html`<span class="chan-badge chan-badge--logo"><img src="${logo}" alt="${name}"></span>` : html`<span class="chan-badge tone-${tone}" aria-hidden="true">${initials(name)}</span>`;
+}

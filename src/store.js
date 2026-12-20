@@ -172,6 +172,7 @@ export function saveChannel(id, patch) {
   const c = state.db.channels.find((x) => x.id === id); const before = JSON.stringify(c.fees);
   if (patch.fees) { c.fees = { ...c.fees, ...patch.fees }; c.history.push({ validFrom: today(), fees: { ...c.fees } }); }
   if ('active' in patch) c.active = patch.active;
+  if ('logo' in patch) { c.logo = patch.logo || ''; log('channel', id, c.businessId, 'editada', `Canal ${c.name}: logo ${patch.logo ? 'atualizada' : 'removida'}.`); return; }
   log('channel', id, c.businessId, 'editada', `Canal ${c.name}: ${patch.fees ? 'taxas atualizadas (vale só para vendas novas)' : 'situação alterada'}.`, patch.fees ? [{ field: 'Taxas', from: before === '{}' ? '—' : 'Configuração anterior', to: 'Nova configuração' }] : []);
 }
 /** Equipe e entrega de um estabelecimento (com valores padrão para negócios antigos). */

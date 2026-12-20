@@ -1,6 +1,8 @@
 // Canais e taxas: cada estabelecimento informa os valores do PRÓPRIO contrato. Nada é presumido.
 import { html, raw } from '../lib/html.js';
 import { icon } from '../ui/icons.js';
+import { chanMark } from '../ui/logo.js';
+import { readLogo } from '../lib/image.js';
 import { state, scopeId, channels as scoped, saveChannel, addChannel, emit } from '../store.js';
 import { kpi, card, pageHead, badge, actions, forms, lives, field, moneyField, pctField, selectField, textareaField, banner, showErrors, formData, openDialog, closeDialog, dialogFoot, toast, initials, toneOf } from '../ui/kit.js';
 import { needBusiness } from '../ui/common.js';
@@ -18,7 +20,7 @@ export function render() {
   return html`<div class="stack">${pageHead('Canais e taxas', 'Informe as taxas do seu contrato com cada canal. O Custify não presume percentuais iguais para todos.', html`<button class="btn btn--primary" data-action="new-channel">${icon('plus', { size: 18 })}Canal personalizado</button>`)}
     ${banner('info', html`Alterar uma taxa vale só para <strong>vendas novas</strong>. As vendas antigas guardam as taxas do dia em que foram feitas. Se algum canal estiver sem taxas, o resultado das vendas dele é <em>estimado</em>.`)}
     ${unconf ? banner('estimate', html`<strong>${unconf} canal(is) ativo(s) sem taxas configuradas.</strong> Configure para um lucro mais fiel.`, 'alert') : ''}
-    <div class="channels-grid">${list.map((c) => { const f = c.fees; return html`<article class="card channel-card"><div class="row row--between"><div class="row"><span class="chan-badge tone-${toneOf(c.name)}" aria-hidden="true">${initials(c.name)}</span><div><h2 class="card__title">${c.name}</h2><span class="muted">${c.kind === 'marketplace' ? 'Plataforma de pedidos' : 'Canal direto'}</span></div></div>${c.active ? (f.configured ? badge('Taxas configuradas', 'ok') : badge('Sem taxas', 'wait')) : badge('Inativo')}</div>
+    <div class="channels-grid">${list.map((c) => { const f = c.fees; return html`<article class="card channel-card"><div class="row row--between"><div class="row">${chanMark(c.name, toneOf(c.name))}<div><h2 class="card__title">${c.name}</h2><span class="muted">${c.kind === 'marketplace' ? 'Plataforma de pedidos' : 'Canal direto'}</span><label class="linklike chan-logo-up">${c.logo ? 'Trocar logo' : 'Enviar logo'}<input type="file" class="visually-hidden" accept="image/png,image/jpeg,image/webp" data-live="chan-logo" data-name="${c.name}" aria-label="Enviar logo do canal ${c.name}"></label>${c.logo ? html`<button type="button" class="linklike" data-action="chan-logo-rm" data-name="${c.name}">Remover logo</button>` : ''}</div></div>${c.active ? (f.configured ? badge('Taxas configuradas', 'ok') : badge('Sem taxas', 'wait')) : badge('Inativo')}</div>
       ${f.configured ? html`<dl><div><dt>Comissão</dt><dd>${formatPct(f.commissionBp)} ${f.commissionBp ? html`<span class="faint">(${f.commissionBase === 'gross' ? 'sobre o bruto' : 'após desconto'})</span>` : ''}</dd></div><div><dt>Taxa de pagamento</dt><dd>${formatPct(f.paymentBp)}</dd></div><div><dt>Valor fixo por pedido</dt><dd>${formatBRL(f.fixedCents)}</dd></div><div><dt>Mensalidade</dt><dd>${formatBRL(f.monthlyCents)}</dd></div></dl>${f.promoBp || f.promoNote ? html`<p class="muted">Promoções: ${f.promoBp ? `${formatPct(f.promoBp)} custeado por você. ` : ''}${f.promoNote}</p>` : ''}${f.notes ? html`<p class="muted">${f.notes}</p>` : ''}<p class="faint">Valores de exemplo na demonstração. ${c.history.length > 1 ? `${c.history.length} versões de contrato registradas.` : ''}</p>`
         : html`<p class="muted">Nenhuma taxa informada. Se este canal cobra comissão ou taxas, informe os valores do seu contrato.</p>`}
       <div class="row"><button class="btn btn--primary btn--sm" data-action="chan-edit" data-id="${c.id}">${icon('sliders', { size: 16 })}Configurar taxas</button><button class="btn btn--sm" data-action="chan-toggle" data-id="${c.id}">${c.active ? 'Desativar' : 'Ativar'}</button></div></article>`; })}</div></div>`;
@@ -56,3 +58,8 @@ forms.fees = (f) => {
   saveChannel(editing, { fees: { configured: true, commissionBp: parsePct(v.commission || '0'), commissionBase: v.base, paymentBp: parsePct(v.payment || '0'), fixedCents: parseBRL(v.fixed || '0'), promoBp: parsePct(v.promo || '0'), monthlyCents: parseBRL(v.monthly || '0'), promoNote: v.promoNote, notes: v.notes } });
   closeDialog(f); toast('Taxas salvas. Valem para as próximas vendas; as antigas não mudam.'); emit();
 };
+
+// A logo vale para todos os canais de mesmo nome dos seus estabelecimentos (iFood, WhatsApp...).
+const setLogo = (name, logo) => { state.db.channels.filter((c) => c.name.toLowerCase() === name.toLowerCase()).forEach((c) => saveChannel(c.id, { logo })); emit(); };
+lives['chan-logo'] = async (el) => { const f = el.files?.[0]; if (!f) return; try { setLogo(el.dataset.name, await readLogo(f)); toast('Logo salva.'); } catch (e) { toast(e.message, 'error'); } };
+actions['chan-logo-rm'] = (el) => { setLogo(el.dataset.name, ''); toast('Logo removida.'); };

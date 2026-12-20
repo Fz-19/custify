@@ -2,6 +2,7 @@
 import { html } from '../lib/html.js';
 import { icon } from '../ui/icons.js';
 import { state, summary, setupPending, getRange, scopeId, activeBusiness, sales as scopedSales, channelName, bizName, expenses as scopedExpenses } from '../store.js';
+import { chanMark } from '../ui/logo.js';
 import { kpi, delta, card, pageHead, hbar, estimateNote, badge, actions, initials, toneOf, moneyTone, money } from '../ui/kit.js';
 import { periodBar, periodLabel } from '../ui/common.js';
 import { performanceChart } from '../ui/chart.js';
@@ -54,7 +55,7 @@ export function render() {
     <nav class="quick only-mobile" aria-label="Acesso rápido">${[['hoje', 'Pedidos', 'cart'], ['despesas', 'Despesas', 'receipt'], ['produtos', 'Produtos', 'box'], ['estoque', 'Estoque', 'truck'], ['relatorios', 'Relatórios', 'chart'], ['configuracoes', 'Ajustes', 'sliders']].map(([k, l, i]) => html`<a href="#/${k}">${icon(i, { size: 24 })}${l}</a>`)}</nav>
     <div class="grid grid--2">
       ${card({ title: pts.length <= 7 ? 'Desempenho dos últimos 7 dias' : `Desempenho no período`, sub: 'Barras: faturamento bruto. Linha: resultado das vendas (após descontos, taxas e custo dos produtos), antes das despesas.', head: html`<div class="legend"><span><i class="l-blue"></i>Faturamento</span><span><i class="l-red"></i>Resultado das vendas</span></div>`, body: performanceChart(pts) })}
-      ${card({ title: 'Por canal de venda', sub: 'Participação no faturamento (após descontos)', body: chans.length ? html`<div class="stack">${chans.map((r, i) => html`<div class="chan-row"><span class="chan-badge tone-${toneOf(r.label)}" aria-hidden="true">${initials(r.label)}</span><strong>${r.label}</strong><span class="num"><strong>${formatPct(Math.round((r.netRevenueCents / totalNet) * 10000))}</strong></span><div class="hbar">${hbar((r.netRevenueCents / totalNet) * 100, ['', 'fill--red', 'fill--navy', 'fill--cream'][i % 4])}</div><span class="muted num">${formatBRL(r.netRevenueCents)}</span></div>`)}</div>` : html`<p class="muted">Sem vendas neste período.</p>` })}
+      ${card({ title: 'Por canal de venda', sub: 'Participação no faturamento (após descontos)', body: chans.length ? html`<div class="stack">${chans.map((r, i) => html`<div class="chan-row">${chanMark(r.label, toneOf(r.label))}<strong>${r.label}</strong><span class="num"><strong>${formatPct(Math.round((r.netRevenueCents / totalNet) * 10000))}</strong></span><div class="hbar">${hbar((r.netRevenueCents / totalNet) * 100, ['', 'fill--red', 'fill--navy', 'fill--cream'][i % 4])}</div><span class="muted num">${formatBRL(r.netRevenueCents)}</span></div>`)}</div>` : html`<p class="muted">Sem vendas neste período.</p>` })}
     </div>
     <div class="grid grid--2 even">
       ${card({ title: 'Do faturamento ao lucro', sub: 'Cada linha mostra de onde vem o resultado. Despesas contam pelo vencimento.', body: html`<div class="list">

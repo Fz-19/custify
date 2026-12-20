@@ -44,7 +44,7 @@ export const loadingState = () => html`<div class="stack" aria-busy="true" aria-
 export const hbar = (pct, cls = '') => html`<svg viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="${Math.round(pct)}%"><rect class="track" width="100" height="8" rx="4"/><rect class="fill ${cls}" width="${Math.max(0.01, Math.min(100, pct))}" height="8" rx="4"/></svg>`;
 
 export const money = (c, { signed = false, cls = '' } = {}) => html`<span class="money amount ${cls}">${formatBRL(c)}</span>`;
-export const moneyTone = (c) => html`<span class="money amount ${c < 0 ? 'neg' : c > 0 ? 'pos' : ''}">${formatBRL(c)}</span>`;
+export const moneyTone = (c) => html`<span class="money amount ${c < 0 ? 'neg' : c > 0 ? 'pos' : 'zero'}">${c > 0 ? '+' : ''}${formatBRL(c)}</span>`;
 export const pct = (bp) => formatPct(bp);
 
 /* ---------- campos de formulário ---------- */
