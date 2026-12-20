@@ -2,6 +2,7 @@
 import { html, raw } from '../lib/html.js';
 import { icon } from '../ui/icons.js';
 import { state, scopeId, products as scoped, ingredients as scopedIngs, ingById, currentCost, saveProduct, toggleProduct, sales as allSales, getRange, summary, emit } from '../store.js';
+import { readLogo } from '../lib/image.js';
 import { kpi, card, pageHead, badge, actions, forms, lives, field, moneyField, pctField, selectField, banner, showErrors, formData, openDialog, closeDialog, dialogFoot, toast, emptyState, money, estimateNote } from '../ui/kit.js';
 import { needBusiness } from '../ui/common.js';
 import { formatBRL, formatPct, parseBRL, parsePct } from '../lib/money.js';
@@ -22,7 +23,7 @@ function tableHtml() {
   if (!list.length) return emptyState({ ico: 'box', title: 'Nenhum produto encontrado', text: 'Cadastre seu primeiro produto ou ajuste a busca.', action: html`<button class="btn btn--primary" data-action="new-product">${icon('plus', { size: 18 })}Novo produto</button>` });
   return html`<div class="table-wrap"><table class="table rtable"><caption class="visually-hidden">Catálogo de produtos</caption><thead><tr><th>Produto</th><th>Categoria</th><th class="num">Preço de venda</th><th class="num">Custo unitário</th><th class="num">Margem</th><th>Status</th></tr></thead><tbody>
     ${list.map((p) => { const c = currentCost(p); const m = productMarginBp(p.priceCents, c.costCents); return html`<tr class="is-click" tabindex="0" data-action="product-open" data-id="${p.id}" aria-label="Abrir ${p.name}">
-      <td class="cell-main" data-label=""><strong>${p.name}</strong></td><td data-label="Categoria">${p.category}</td><td class="num" data-label="Preço">${money(p.priceCents)}</td>
+      <td class="cell-main" data-label=""><span class="pname">${p.image ? html`<img class="pthumb" src="${p.image}" alt="">` : ''}<strong>${p.name}</strong></span></td><td data-label="Categoria">${p.category}</td><td class="num" data-label="Preço">${money(p.priceCents)}</td>
       <td class="num" data-label="Custo">${c.costCents === null ? badge('Não informado', 'wait') : html`${formatBRL(c.costCents)} ${c.incomplete ? badge('Ficha incompleta', 'wait', true) : html`<span class="faint">(${c.source})</span>`}`}</td>
       <td class="num" data-label="Margem">${m === null ? '—' : html`<span class="${m < 3000 ? 'neg' : ''}">${formatPct(m)}</span>`}</td><td data-label="Status">${p.status === 'active' ? badge('Ativo', 'ok') : badge('Inativo')}</td></tr>`; })}</tbody></table></div>`;
 }
@@ -58,6 +59,8 @@ function bodyHtml(v) {
   const cost = v.costMode === 'recipe' ? rc.costCents : v.costMode === 'manual' ? (parseBRL(v.manualCost) ?? null) : null;
   const m = cost !== null && price ? productMarginBp(price, cost) : null;
   return html`<div class="form"><div class="form-grid form-grid--2">
+    <div class="field span-2 photo-field"><label for="prod-photo">Foto do produto (opcional)</label><div class="photo-field__row"><div id="prod-photo-prev" class="photo-field__prev">${photoHtml()}</div>
+      <div class="stack"><input class="input" type="file" id="prod-photo" accept="image/png,image/jpeg,image/webp" data-live="prod-photo"><button type="button" class="btn btn--ghost btn--sm" id="prod-photo-rm" data-action="prod-photo-rm" ${pendingImage ? '' : raw('hidden')}>Remover foto</button><span class="field__hint" id="prod-photo-msg" role="status">PNG, JPG ou WebP. A foto é reduzida automaticamente e aparece com o nome do produto em Pedidos.</span></div></div></div>
     ${field({ name: 'name', label: 'Nome do produto', required: true, value: v.name, maxlength: 90, cls: 'span-2' })}
     ${field({ name: 'category', label: 'Categoria', required: true, value: v.category, placeholder: 'Ex.: Pizzas salgadas', attrs: 'list="cat-list"' })}<datalist id="cat-list">${[...new Set(scoped().map((p) => p.category))].map((c) => html`<option value="${c}">`)}</datalist>
     ${moneyField({ name: 'price', label: 'Preço de venda', required: true, value: v.price, attrs: 'data-live="prod-calc"' })}
@@ -82,9 +85,14 @@ function read(form) {
   const prev = form._v ?? {};
   return { name: g('name'), category: g('category'), price: g('price'), status: g('status') || 'active', costMode: g('costMode') || 'recipe', manualCost: form.elements.manualCost ? g('manualCost') : prev.manualCost ?? '', lines: (g('costMode') || 'recipe') === 'recipe' ? lines : prev.lines ?? lines, yieldQty: form.elements.yieldQty ? g('yieldQty') : prev.yieldQty ?? '1', lossPct: form.elements.lossPct ? g('lossPct') : prev.lossPct ?? '', packaging: form.elements.packaging ? g('packaging') : prev.packaging ?? '' };
 }
+let pendingImage = '';
+const photoHtml = () => (pendingImage ? html`<img src="${pendingImage}" alt="Foto do produto">` : html`<span class="muted">Sem foto</span>`);
+const paintPhoto = () => { const b = document.getElementById('prod-photo-prev'); if (b) b.innerHTML = String(photoHtml()); const r = document.getElementById('prod-photo-rm'); if (r) r.hidden = !pendingImage; };
+lives['prod-photo'] = async (el) => { const f = el.files?.[0]; if (!f) return; try { pendingImage = await readLogo(f, 480); paintPhoto(); } catch (e) { el.value = ''; const m = document.getElementById('prod-photo-msg'); if (m) { m.textContent = e.message; m.classList.add('field__error'); } } };
+actions['prod-photo-rm'] = () => { pendingImage = ''; const i = document.getElementById('prod-photo'); if (i) i.value = ''; paintPhoto(); };
 const redraw = (f, v) => { f._v = v; f.querySelector('.dialog__body').innerHTML = String(bodyHtml(v)); };
 function openProduct(id = null) {
-  editingId = id; const p = id ? state.db.products.find((x) => x.id === id) : null;
+  editingId = id; const p = id ? state.db.products.find((x) => x.id === id) : null; pendingImage = p?.image ?? '';
   const v = p ? { name: p.name, category: p.category, price: fmtC(p.priceCents), status: p.status, costMode: p.costMode, manualCost: p.manualCostCents !== null ? fmtC(p.manualCostCents) : '', lines: p.recipe.lines.map((l) => ({ ingredientId: l.ingredientId, qty: String(l.qty).replace('.', ','), unit: l.unit })), yieldQty: String(p.recipe.yieldQty), lossPct: p.recipe.lossBp ? String(p.recipe.lossBp / 100).replace('.', ',') : '', packaging: p.recipe.packagingCents ? fmtC(p.recipe.packagingCents) : '' }
     : { name: '', category: '', price: '', status: 'active', costMode: 'recipe', manualCost: '', lines: [{ ingredientId: '', qty: '', unit: 'g' }], yieldQty: '1', lossPct: '', packaging: '' };
   const dlg = openDialog({ title: p ? p.name : 'Novo produto', subtitle: 'Defina preço e custo. A ficha técnica calcula o custo a partir dos ingredientes.', size: 'wide', formName: 'product', body: bodyHtml(v), footer: html`${p ? html`<button type="button" class="btn btn--ghost" data-action="product-toggle" data-id="${p.id}">${p.status === 'active' ? 'Desativar' : 'Reativar'}</button>` : ''}${dialogFoot(p ? 'Salvar produto' : 'Criar produto')}`, labelId: 'prod-title' });
@@ -113,7 +121,7 @@ forms.product = (f) => {
     if (v.packaging && vMoney(v.packaging, { allowZero: true })) e.packaging = 'Digite um valor em reais.';
   }
   if (!showErrors(f, e)) return;
-  const payload = { businessId: scopeId(), name: v.name, category: v.category, priceCents: price, status: v.status, costMode: v.costMode, manualCostCents: v.costMode === 'manual' ? manual : null, recipe: { lines: v.costMode === 'recipe' ? lines : [], yieldQty: Number(String(v.yieldQty || '1').replace(',', '.')) || 1, lossBp: parsePct(v.lossPct || '0') ?? 0, packagingCents: parseBRL(v.packaging || '0') ?? 0 } };
+  const payload = { businessId: scopeId(), image: pendingImage, name: v.name, category: v.category, priceCents: price, status: v.status, costMode: v.costMode, manualCostCents: v.costMode === 'manual' ? manual : null, recipe: { lines: v.costMode === 'recipe' ? lines : [], yieldQty: Number(String(v.yieldQty || '1').replace(',', '.')) || 1, lossBp: parsePct(v.lossPct || '0') ?? 0, packagingCents: parseBRL(v.packaging || '0') ?? 0 } };
   if (editingId) delete payload.businessId;
   saveProduct(payload, editingId); closeDialog(f); toast('Produto salvo. O custo atual foi recalculado; vendas antigas não mudaram.'); emit();
 };

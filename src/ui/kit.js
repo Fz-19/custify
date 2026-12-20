@@ -9,10 +9,10 @@ export const forms = {};    // data-form="nome"  (submit)
 export const lives = {};    // data-live="nome"  (input/change em tempo real)
 
 /* ---------- blocos visuais ---------- */
-export const kpi = ({ tone = 'plain', label, ico, value, foot = '', hint = '' }) => html`
+export const kpi = ({ tone = 'plain', label, ico, value, foot = '', hint = '', vtone = '' }) => html`
   <article class="kpi kpi--${tone}">
     <div class="kpi__label">${ico ? icon(ico, { size: 18 }) : ''}<span>${label}</span></div>
-    <div class="kpi__value">${value}</div>
+    <div class="kpi__value ${vtone}">${value}</div>
     ${foot ? html`<div class="kpi__foot">${foot}</div>` : ''}${hint ? html`<div class="kpi__hint">${hint}</div>` : ''}
   </article>`;
 

@@ -53,7 +53,7 @@ function cartHtml(b, channels) {
     <div class="row mt-3"><button type="button" class="btn btn--primary btn--lg" data-action="hoje-submit" ${items.length ? '' : raw('disabled')}>${icon('check', { size: 20 })}Registrar pedido${items.length ? ` · ${formatBRL(gross - disc)}` : ''}</button>${items.length ? html`<button type="button" class="btn btn--ghost" data-action="hoje-clear">Limpar</button>` : ''}</div>`;
 }
 const norm = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const tileOf = (p) => { const q = cart.qty[p.id] ?? 0; return html`<button type="button" class="tile ${q ? 'tile--on' : ''}" data-action="hoje-add" data-id="${p.id}"><strong>${p.name}</strong><span>${formatBRL(p.priceCents)}</span>${q ? html`<span class="tile__qty" aria-label="${q} no pedido">${q}</span>` : ''}</button>`; };
+const tileOf = (p) => { const q = cart.qty[p.id] ?? 0; return html`<button type="button" class="tile ${q ? 'tile--on' : ''}" data-action="hoje-add" data-id="${p.id}">${p.image ? html`<img class="tile__img" src="${p.image}" alt="">` : ''}<strong>${p.name}</strong><span>${formatBRL(p.priceCents)}</span>${q ? html`<span class="tile__qty" aria-label="${q} no pedido">${q}</span>` : ''}</button>`; };
 function tilesHtml(b) {
   const all = state.db.products.filter((p) => p.businessId === b.id && p.status === 'active');
   if (!all.length) return emptyState({ ico: 'box', title: 'Esta loja ainda não tem produtos', text: 'Cadastre os produtos da loja (com a ficha técnica, para ter o custo) e eles aparecem aqui para você vender com um toque.', action: html`<a class="btn btn--primary" href="#/produtos">Cadastrar produtos</a>` });
