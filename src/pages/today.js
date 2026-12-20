@@ -2,22 +2,23 @@
 // Mostra o total e o resultado estimado antes de confirmar. O histórico e o cancelamento ficam em “Histórico de vendas”.
 import { html, raw } from '../lib/html.js';
 import { icon } from '../ui/icons.js';
-import { state, scopeId, activeBusiness, opsOf, saveSale, currentCost, emit } from '../store.js';
-import { pageHead, kpi, actions, lives, emptyState, toast, money } from '../ui/kit.js';
+import { state, scopeId, activeBusiness, opsOf, saveSale, currentCost, emit, setOrderStage, STAGES } from '../store.js';
+import { pageHead, kpi, actions, lives, emptyState, toast, money, badge } from '../ui/kit.js';
+import { openComanda } from '../ui/comanda.js';
 import { needBusiness } from '../ui/common.js';
 import { makeFeeSnapshot, saleTotals, isCancelled } from '../lib/finance.js';
 import { PAYMENT_METHODS } from '../data/demo.js';
 import { formatBRL, parseBRL } from '../lib/money.js';
 import { toISODate, toISODateTime, addDays, dayOf, formatDate } from '../lib/dates.js';
 
-const cart = { search: '', last: null, bizId: '', qty: {}, channelId: '', payment: 'Pix', delivery: true, motoboyId: '', discount: '', pending: false };
+const cart = { tab: 'novo', customer: '', notes: '', search: '', last: null, bizId: '', qty: {}, channelId: '', payment: 'Pix', delivery: true, motoboyId: '', discount: '', pending: false };
 const todayISO = () => toISODate(new Date());
 const motoboys = (b) => opsOf(b).staff.filter((p) => p.kind === 'motoboy');
 const canDeliver = (b) => opsOf(b).motoboyPerDeliveryCents > 0 || motoboys(b).length > 0;
 
 function ensureCart(b) {
   const channels = state.db.channels.filter((c) => c.businessId === b.id && c.active);
-  if (cart.bizId !== b.id) { Object.assign(cart, { bizId: b.id, search: '', last: null, qty: {}, payment: 'Pix', discount: '', pending: false, motoboyId: '', channelId: channels[0]?.id ?? '' }); cart.delivery = canDeliver(b) && channels[0]?.key !== 'retirada'; }
+  if (cart.bizId !== b.id) { Object.assign(cart, { tab: 'novo', customer: '', notes: '', bizId: b.id, search: '', last: null, qty: {}, payment: 'Pix', discount: '', pending: false, motoboyId: '', channelId: channels[0]?.id ?? '' }); cart.delivery = canDeliver(b) && channels[0]?.key !== 'retirada'; }
   if (!channels.some((c) => c.id === cart.channelId)) cart.channelId = channels[0]?.id ?? '';
   return channels;
 }
@@ -38,6 +39,8 @@ function cartHtml(b, channels) {
       <div class="form-grid form-grid--2">
         <div class="field"><label for="h-ch">Canal</label><select class="select" id="h-ch" data-live="hoje-ctl">${channels.map((c) => html`<option value="${c.id}" ${c.id === cart.channelId ? raw('selected') : ''}>${c.name}</option>`)}</select></div>
         <div class="field"><label for="h-pay">Pagamento</label><select class="select" id="h-pay" data-live="hoje-ctl">${PAYMENT_METHODS.map((m) => html`<option ${m === cart.payment ? raw('selected') : ''}>${m}</option>`)}</select></div></div>
+      <div class="field"><label for="h-cust">Cliente (opcional)</label><input class="input" id="h-cust" value="${cart.customer}" placeholder="Nome do cliente" data-live-input="hoje-note"></div>
+      <div class="field"><label for="h-notes">Observações do pedido</label><input class="input" id="h-notes" value="${cart.notes}" placeholder="Ex.: sem cebola, troco para 50" data-live-input="hoje-note"></div>
       ${canDeliver(b) ? html`<div class="form-grid form-grid--2"><label class="check"><input type="checkbox" id="h-del" ${cart.delivery ? raw('checked') : ''} data-live="hoje-ctl"><span>Entrega com motoboy (${formatBRL(opsOf(b).motoboyPerDeliveryCents)})</span></label>
         ${cart.delivery && motoboys(b).length ? html`<div class="field"><label for="h-moto">Quem entregou</label><select class="select" id="h-moto" data-live="hoje-ctl"><option value="">Não informado</option>${motoboys(b).map((p) => html`<option value="${p.id}" ${p.id === cart.motoboyId ? raw('selected') : ''}>${p.name ?? p.role}</option>`)}</select></div>` : ''}</div>` : ''}
       <div class="form-grid form-grid--2"><div class="field"><label for="h-disc">Desconto (opcional)</label><div class="input-affix"><span>R$</span><input class="input" id="h-disc" inputmode="decimal" value="${cart.discount}" placeholder="0,00" data-live="hoje-ctl"></div></div>
@@ -59,6 +62,24 @@ function tilesHtml(b) {
   const cats = [...new Set(ps.map((p) => p.category || 'Outros'))].sort((a, c) => a.localeCompare(c, 'pt-BR'));
   return html`${cats.map((c) => html`<h3 class="tile-cat">${c}</h3><div class="tile-grid">${ps.filter((p) => (p.category || 'Outros') === c).map(tileOf)}</div>`)}`;
 }
+const ageOf = (iso) => { const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+const COLS = [['fazer', 'A fazer'], ['pronto', 'Prontos'], ['aguardando', 'Aguardando entrega'], ['em_entrega', 'Em entrega']];
+const openOrders = (b) => state.db.sales.filter((s) => s.businessId === b.id && !isCancelled(s) && COLS.some(([k]) => k === s.stage)).sort((a, c) => a.at.localeCompare(c.at));
+function orderCard(s) {
+  const ch = state.db.channels.find((c) => c.id === s.channelId); const b = activeBusiness(); const mb = motoboys(b);
+  const act = { fazer: html`<button type="button" class="btn btn--primary btn--sm" data-action="ord-next" data-id="${s.id}" data-to="${s.delivery ? 'aguardando' : 'pronto'}">Marcar pronto</button>`,
+    pronto: html`<button type="button" class="btn btn--primary btn--sm" data-action="ord-next" data-id="${s.id}" data-to="concluido">Entregue ao cliente</button>`,
+    aguardando: html`${mb.length ? html`<select class="select select--sm" id="ord-m-${s.id}" aria-label="Motoboy do pedido ${s.number}"><option value="">Motoboy</option>${mb.map((p) => html`<option value="${p.id}" ${p.id === s.motoboyId ? raw('selected') : ''}>${p.name ?? p.role}</option>`)}</select>` : ''}<button type="button" class="btn btn--primary btn--sm" data-action="ord-next" data-id="${s.id}" data-to="em_entrega">Saiu para entrega</button>`,
+    em_entrega: html`<button type="button" class="btn btn--primary btn--sm" data-action="ord-next" data-id="${s.id}" data-to="concluido">Entregue</button>` }[s.stage];
+  return html`<article class="order"><header><strong>#${s.number}</strong><span class="sub">${ageOf(s.at)} · ${ch?.name ?? ''}</span>${badge(s.delivery ? 'Entrega' : 'Retirada', s.delivery ? 'info' : 'neutral')}</header>
+    ${s.customer ? html`<div class="order__cust">${s.customer}</div>` : ''}<ul class="order__items">${s.items.map((i) => html`<li>${i.qty}× ${i.name}</li>`)}</ul>${s.notes ? html`<div class="order__obs">OBS: ${s.notes}</div>` : ''}
+    <footer>${act}<button type="button" class="btn btn--ghost btn--sm" data-action="comanda-open" data-id="${s.id}">Comanda</button><button type="button" class="linklike" data-action="sale-detail" data-id="${s.id}">Detalhes</button></footer></article>`;
+}
+function boardHtml(b) {
+  const all = openOrders(b);
+  if (!all.length) return emptyState({ ico: 'cart', title: 'Nenhum pedido em andamento', text: 'Os pedidos que você registrar entram aqui como “A fazer” e passam por pronto, aguardando entrega e em entrega.' });
+  return html`<div class="board">${COLS.map(([k, l]) => { const list = all.filter((s) => s.stage === k); return html`<section class="board__col" aria-label="${l}"><h3>${l} <span class="badge">${list.length}</span></h3>${list.length ? list.map(orderCard) : html`<p class="muted">Nada aqui.</p>`}</section>`; })}</div>`;
+}
 const barHtml = (b) => { const items = cartItems(b); const n = items.reduce((s, x) => s + x.qty, 0); const gross = items.reduce((s, { p, qty }) => s + p.priceCents * qty, 0); return n ? html`<span><strong>${n} ${n === 1 ? 'item' : 'itens'}</strong> · ${formatBRL(gross)}</span><button type="button" class="btn btn--primary" data-action="hoje-review">Revisar e registrar</button>` : ''; };
 
 export function render() {
@@ -69,11 +90,12 @@ export function render() {
   return html`<div class="stack">${pageHead('Pedidos', `${b.name} · ${formatDate(day)}`, html`<a class="btn" href="#/resumo-dia">${icon('chart', { size: 18 })}Resumo do dia</a><a class="btn" href="#/vendas">${icon('history', { size: 18 })}Histórico de vendas</a>`)}
     <div id="hoje-last">${lastHtml()}</div>
     <div class="grid grid--kpi">${kpi({ tone: 'navy', label: 'Vendido hoje', ico: 'wallet', value: formatBRL(rev), foot: 'Após descontos, sem as vendas canceladas' })}${kpi({ label: 'Pedidos', ico: 'cart', value: String(live.length), foot: live.length ? 'Registrados hoje' : 'Nenhum ainda' })}${kpi({ label: 'Ticket médio', ico: 'tag', value: formatBRL(live.length ? Math.round(rev / live.length) : 0), foot: 'Valor médio por pedido' })}</div>
-    <div class="today-grid"><section class="card"><div class="card__body"><h2 class="card__title">Produtos de ${b.name}</h2>
+    <div class="tabs" role="tablist"><button type="button" class="tab" role="tab" aria-selected="${cart.tab === 'novo'}" data-action="hoje-tab" data-tab="novo">Novo pedido</button><button type="button" class="tab" role="tab" aria-selected="${cart.tab === 'andamento'}" data-action="hoje-tab" data-tab="andamento">Acompanhar pedidos (${openOrders(b).length})</button></div>
+    ${cart.tab === 'andamento' ? html`<div id="hoje-board">${boardHtml(b)}</div>` : html`<div class="today-grid"><section class="card"><div class="card__body"><h2 class="card__title">Produtos de ${b.name}</h2>
         <div class="field mt-3"><label class="visually-hidden" for="h-search">Buscar produto</label><div class="input-affix"><span>${icon('search', { size: 16 })}</span><input class="input" type="search" id="h-search" placeholder="Buscar produto" value="${cart.search}" data-live-input="hoje-search"></div></div>
         <div id="hoje-tiles">${tilesHtml(b)}</div></div></section>
-      <section class="card today-cart" id="hoje-cart-card"><div class="card__body" id="hoje-cart">${cartHtml(b, channels)}</div></section></div>
-    <div class="cartbar no-print" id="hoje-bar">${barHtml(b)}</div></div>`;
+      <section class="card today-cart" id="hoje-cart-card"><div class="card__body" id="hoje-cart">${cartHtml(b, channels)}</div></section></div>`}
+    <div class="cartbar no-print" id="hoje-bar">${cart.tab === 'novo' ? barHtml(b) : ''}</div></div>`;
 }
 function lastHtml() {
   const s = cart.last && state.db.sales.find((x) => x.id === cart.last); if (!s) return '';
@@ -86,6 +108,9 @@ lives['hoje-search'] = (el) => { cart.search = el.value; const b = activeBusines
 actions['hoje-review'] = () => { const c = document.getElementById('hoje-cart-card'); c?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); };
 actions['hoje-add'] = (el) => { cart.qty[el.dataset.id] = (cart.qty[el.dataset.id] ?? 0) + 1; refreshCart(); };
 actions['hoje-sub'] = (el) => { cart.qty[el.dataset.id] = Math.max(0, (cart.qty[el.dataset.id] ?? 0) - 1); refreshCart(); };
+lives['hoje-note'] = (el) => { if (el.id === 'h-cust') cart.customer = el.value; else cart.notes = el.value; };
+actions['hoje-tab'] = (el) => { cart.tab = el.dataset.tab; window.dispatchEvent(new HashChangeEvent('hashchange')); };
+actions['ord-next'] = (el) => { const m = document.getElementById(`ord-m-${el.dataset.id}`); setOrderStage(el.dataset.id, el.dataset.to, m ? { motoboyId: m.value } : {}); toast(`Pedido atualizado: ${STAGES[el.dataset.to]}.`); emit(); };
 actions['hoje-clear'] = () => { cart.qty = {}; cart.discount = ''; refreshCart(); };
 lives['hoje-ctl'] = (el) => {
   const b = activeBusiness(); const g = (id) => document.getElementById(id);
@@ -101,8 +126,8 @@ actions['hoje-submit'] = () => {
   const gross = items.reduce((s, { p, qty }) => s + p.priceCents * qty, 0); const disc = cart.discount ? parseBRL(cart.discount) : 0;
   if (disc === null || disc > gross) { toast('Confira o desconto: ele não pode passar do total do pedido.', 'error'); return; }
   const day = todayISO();
-  const sale = saveSale({ businessId: b.id, at: toISODateTime(new Date()), channelId: cart.channelId, paymentMethod: cart.payment, items: items.map(({ p, qty }) => ({ productId: p.id, qty, unitPriceCents: p.priceCents })), discountCents: disc, notes: '', delivery: cart.delivery && canDeliver(b), motoboyId: cart.motoboyId,
+  const sale = saveSale({ businessId: b.id, at: toISODateTime(new Date()), channelId: cart.channelId, paymentMethod: cart.payment, items: items.map(({ p, qty }) => ({ productId: p.id, qty, unitPriceCents: p.priceCents })), discountCents: disc, notes: cart.notes.trim(), customer: cart.customer.trim(), stage: 'fazer', delivery: cart.delivery && canDeliver(b), motoboyId: cart.motoboyId,
     receipt: cart.pending ? { status: 'pending', expectedOn: addDays(day, 1) } : { status: 'received', receivedOn: day } });
-  cart.qty = {}; cart.discount = ''; cart.pending = cart.payment === 'Pago no aplicativo';
-  cart.last = sale.id; toast(`Pedido #${sale.number} registrado nesta demonstração.`); emit(); window.scrollTo({ top: 0 });
+  cart.qty = {}; cart.discount = ''; cart.customer = ''; cart.notes = ''; cart.pending = cart.payment === 'Pago no aplicativo';
+  cart.last = sale.id; toast(`Pedido #${sale.number} registrado nesta demonstração.`); emit(); window.scrollTo({ top: 0 }); openComanda(sale);
 };

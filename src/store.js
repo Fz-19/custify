@@ -94,7 +94,7 @@ export function saveSale(input, { id = null, recalc = false } = {}) {
   const deliveryCostCents = !delivery ? 0 : existing && !recalc && !!existing.delivery === delivery ? (existing.deliveryCostCents ?? 0) : bizOps.motoboyPerDeliveryCents;
   if (!existing) {
     const biz = input.businessId; db.seq[biz] = (db.seq[biz] ?? 0) + 1;
-    const sale = { id: uid('s'), businessId: biz, number: db.seq[biz], at: input.at, channelId: input.channelId, paymentMethod: input.paymentMethod, status: 'completed', items, discountCents: input.discountCents, feesSnapshot, delivery, deliveryCostCents, motoboyId, receipt: input.receipt, notes: input.notes ?? '', createdAt: toISODateTime(new Date()), updatedAt: toISODateTime(new Date()), version: 1 };
+    const sale = { id: uid('s'), businessId: biz, number: db.seq[biz], at: input.at, stage: input.stage ?? 'concluido', customer: input.customer ?? '', channelId: input.channelId, paymentMethod: input.paymentMethod, status: 'completed', items, discountCents: input.discountCents, feesSnapshot, delivery, deliveryCostCents, motoboyId, receipt: input.receipt, notes: input.notes ?? '', createdAt: toISODateTime(new Date()), updatedAt: toISODateTime(new Date()), version: 1 };
     db.sales.push(sale); db.stock.push(...consumptionFor(sale));
     log('sale', sale.id, biz, 'criada', `Venda #${sale.number} registrada (${formatBRL(saleTotals(sale).netRevenueCents)}).`);
     return sale;
@@ -115,6 +115,13 @@ export function cancelSale(id, reason) {
   const s = state.db.sales.find((x) => x.id === id); if (!s || s.status === 'cancelled') return;
   s.status = 'cancelled'; s.cancelReason = reason; s.version += 1; s.updatedAt = toISODateTime(new Date()); reverseConsumption(id);
   log('sale', id, s.businessId, 'cancelada', `Venda #${s.number} cancelada: ${reason}`);
+}
+export const STAGES = { fazer: 'A fazer', pronto: 'Pronto', aguardando: 'Aguardando entrega', em_entrega: 'Em entrega', concluido: 'Concluído' };
+export function setOrderStage(id, stage, { motoboyId } = {}) {
+  const s = state.db.sales.find((x) => x.id === id); if (!s || s.status === 'cancelled') return;
+  const from = s.stage ?? 'concluido'; s.stage = stage; if (motoboyId !== undefined) s.motoboyId = motoboyId || null;
+  s.version += 1; s.updatedAt = toISODateTime(new Date());
+  log('sale', id, s.businessId, 'editada', `Pedido #${s.number}: ${STAGES[from]} → ${STAGES[stage]}.`, [{ field: 'Andamento', from: STAGES[from], to: STAGES[stage] }]);
 }
 export function markSaleReceived(id) {
   const s = state.db.sales.find((x) => x.id === id); if (!s || s.receipt.status === 'received') return;
