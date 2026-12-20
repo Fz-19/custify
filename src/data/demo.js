@@ -21,6 +21,10 @@ export const CHANNEL_CATALOG = [
 ];
 const noFees = { configured: false, commissionBp: 0, commissionBase: 'net', paymentBp: 0, fixedCents: 0, promoBp: 0, monthlyCents: 0, promoNote: '', notes: '' };
 
+/** Banco vazio: nenhum estabelecimento, nenhuma venda. O usuário começa do zero. */
+export function buildEmpty(today = toISODate(new Date())) {
+  return { user: { id: 'u1', name: 'Fernando', email: 'fernando@exemplo.com.br', role: 'Proprietário' }, businesses: [], channels: [], suppliers: [], ingredients: [], costHistory: [], products: [], sales: [], expenses: [], stock: [], audit: [], today, seq: {} };
+}
 export function buildDemo(today = toISODate(new Date())) {
   const r = rng(20261204);
   const DAYS = 70;

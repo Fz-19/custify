@@ -1,7 +1,7 @@
 // Configurações: perfil, estabelecimentos, canais, equipe, preferências, backup/sincronização, plano e ajuda.
 import { html } from '../lib/html.js';
 import { icon } from '../ui/icons.js';
-import { state, emit, resetDemo } from '../store.js';
+import { state, emit, resetDemo, clearAll } from '../store.js';
 import { pageHead, card, badge, banner, actions, forms, field, selectField, checkField, showErrors, formData, toast, money } from '../ui/kit.js';
 import { email, required } from '../lib/validate.js';
 
@@ -28,7 +28,7 @@ const ajuda = () => html`<h3 class="card__title">Entenda os números</h3><dl cla
   <dt>Lucro estimado</dt><dd>Faturamento − descontos − taxas − custo dos produtos − despesas − perdas. É uma estimativa: se faltar custo ou taxa, o painel avisa.</dd>
   <dt>Recebido / a receber</dt><dd>Dinheiro das vendas já repassado ou ainda pendente, líquido de taxas.</dd>
   <dt>Saldo estimado</dt><dd>Recebido menos despesas pagas no período. <strong>Lucro não é saldo bancário</strong>: o saldo real depende do que está na sua conta.</dd></dl>`;
-const estados = () => html`<p class="muted">Use estes botões para ver como as telas se comportam em cada situação. Isso é só para demonstração.</p><div class="pill-row mt-4"><button class="btn" data-action="demo-state" data-s="carregando">Carregando</button><button class="btn" data-action="demo-state" data-s="vazio">Sem dados</button><button class="btn" data-action="demo-state" data-s="erro">Erro</button><button class="btn" data-action="demo-offline">${state.offline ? 'Voltar online' : 'Simular sem conexão'}</button><button class="btn btn--danger" data-action="demo-reset">Restaurar dados de demonstração</button></div>`;
+const estados = () => html`<p class="muted">Use estes botões para ver como as telas se comportam em cada situação. Isso é só para demonstração.</p><div class="pill-row mt-4"><button class="btn" data-action="demo-state" data-s="carregando">Carregando</button><button class="btn" data-action="demo-state" data-s="vazio">Sem dados</button><button class="btn" data-action="demo-state" data-s="erro">Erro</button><button class="btn" data-action="demo-offline">${state.offline ? 'Voltar online' : 'Simular sem conexão'}</button><button class="btn btn--danger" data-action="demo-reset">Carregar dados de exemplo</button><button class="btn" data-action="demo-clear">Apagar tudo e começar do zero</button></div>`;
 const PANELS = { perfil, estabelecimentos, canais, equipe, preferencias, backup, plano, ajuda, estados };
 
 export function render(sub) {
@@ -41,5 +41,6 @@ forms.profile = (f) => { const d = formData(f); const e = { name: required(d.nam
 forms.prefs = () => toast('Preferências salvas (apenas nesta demonstração).');
 actions['demo-state'] = (el) => { state.demoState = el.dataset.s; location.hash = '#/painel'; emit(); };
 actions['demo-offline'] = () => { state.offline = !state.offline; emit(); };
-actions['demo-reset'] = () => { resetDemo(); toast('Dados de demonstração restaurados.', 'info'); };
+actions['demo-reset'] = () => { resetDemo(); toast('Dados de exemplo carregados: 2 estabelecimentos com 70 dias de vendas.', 'info'); };
+actions['demo-clear'] = () => { clearAll(); location.hash = '#/comecar'; toast('Tudo apagado. Cadastre seu primeiro estabelecimento.', 'info'); };
 actions['export-json'] = () => { const blob = new Blob([JSON.stringify({ aviso: 'Dados fictícios de demonstração do Custify', ...state.db }, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'custify-demonstracao.json'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };

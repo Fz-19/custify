@@ -97,6 +97,7 @@ export function render() {
   if (PUBLIC[name]) { app.innerHTML = String(PUBLIC[name]()); document.title = 'Custify | Gestão inteligente de delivery'; return afterRender(name, y); }
   if (!session.signedIn) return go('entrar');
   if (name === 'comecar') { app.innerHTML = String(onboarding.render(sub)); document.title = 'Primeiros passos | Custify'; return afterRender(name, y); }
+  if (!state.db.businesses.length && !['deliverys', 'configuracoes'].includes(name)) return go('comecar'); // sem estabelecimento, o único caminho útil é cadastrar o primeiro
   const mod = PAGES[name]; if (!mod) return go('painel');
   const label = NAV.find((n) => n[0] === name)?.[1] ?? 'Custify';
   app.innerHTML = String(html`<a class="skip-link" href="#main">Ir para o conteúdo</a>

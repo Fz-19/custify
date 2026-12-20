@@ -1,7 +1,7 @@
 // Estado do aplicativo (ETAPA 2: tudo em memória, com dados demonstrativos).
 // Ao recarregar a página, os dados voltam ao estado inicial. Não há banco nem login reais.
 // Cada alteração gera um registro de auditoria — o mesmo comportamento previsto para o servidor.
-import { buildDemo, CHANNEL_CATALOG } from './data/demo.js';
+import { buildDemo, buildEmpty, CHANNEL_CATALOG } from './data/demo.js';
 import { toISODate, toISODateTime, presetRange } from './lib/dates.js';
 import { makeFeeSnapshot, productCost, saleTotals, stockBalance, summarize, expenseShare } from './lib/finance.js';
 import { convert } from './lib/units.js';
@@ -12,7 +12,7 @@ let seqId = 0;
 export const uid = (p) => `${p}-${(globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${++seqId}`).slice(0, 13)}`;
 
 export const state = {
-  db: buildDemo(today()),
+  db: buildEmpty(today()), // começa vazio; os dados de exemplo são opcionais (Configurações)
   activeBusinessId: 'all',
   period: { preset: 'last30', from: '', to: '' },
   demoState: null, // 'carregando' | 'vazio' | 'erro' — só para pré-visualizar estados de tela
@@ -244,6 +244,7 @@ export function updateBusinessOps(id, ops) {
   log('business', id, id, 'editada', 'Equipe e entregas atualizadas (vale só daqui para frente).', changes);
 }
 export function updateBusiness(id, patch) { Object.assign(state.db.businesses.find((b) => b.id === id), patch); log('business', id, id, 'editada', 'Dados do estabelecimento atualizados.'); }
+export function clearAll() { state.db = buildEmpty(today()); state.activeBusinessId = 'all'; try { localStorage.removeItem('custify.activeBusiness'); } catch { /* sem armazenamento */ } emit(); }
 export function resetDemo() { state.db = buildDemo(today()); state.activeBusinessId = 'all'; emit(); }
 
 export function addChannel({ businessId, name }) {
