@@ -3,12 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
   <meta name="theme-color" content="#071426">
   <meta name="description" content="Custify — gestão inteligente de delivery: vendas, custos, taxas, despesas, estoque e lucro real.">
   <title>Custify | Gestão inteligente de delivery</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="48x48" href="assets/icons/favicon-48.png">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="preload" href="assets/fonts/DMSans-Variable.woff" as="font" type="font/woff" crossorigin>
+  <link rel="modulepreload" href="src/main.js">
+  <link rel="modulepreload" href="src/store.js">
+  <link rel="modulepreload" href="src/lib/finance.js">
+  <link rel="modulepreload" href="src/lib/money.js">
+  <link rel="modulepreload" href="src/lib/dates.js">
+  <link rel="modulepreload" href="src/lib/html.js">
+  <link rel="modulepreload" href="src/ui/kit.js">
+  <link rel="modulepreload" href="src/ui/icons.js">
+  <link rel="modulepreload" href="src/ui/common.js">
+  <link rel="modulepreload" href="src/pages/dashboard.js">
+  <link rel="modulepreload" href="src/pages/auth.js">
   <link rel="stylesheet" href="src/styles/tokens.css">
   <link rel="stylesheet" href="src/styles/base.css">
   <link rel="stylesheet" href="src/styles/layout.css">

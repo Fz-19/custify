@@ -153,3 +153,6 @@ dialog::backdrop { background: rgba(7,20,38,.55); backdrop-filter: blur(2px); }
 @media (max-width: 719px) { .rd-controls .row:first-child { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 6px; align-items: center; } .rd-controls .row:first-child .field { width: 100%; } }
 .rd-filters { grid-template-columns: minmax(0, 1fr); } .rd-filters > * { min-width: 0; }
 .card__body, .stack > * { min-width: 0; }
+/* Cabeçalho de cartão: título e botões quebram de linha em vez de empurrar a tela para o lado */
+.card__head { flex-wrap: wrap; } .card__head > * { min-width: 0; } .card__head .btn { white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
