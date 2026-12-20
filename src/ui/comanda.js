@@ -15,6 +15,7 @@ function data(sale) {
 export function comandaText(sale) {
   const { biz, channel, moto } = data(sale); const L = [];
   L.push(biz.name.toUpperCase(), `PEDIDO #${sale.number}`, when(sale.at), `Canal: ${channel}`, sale.delivery ? `ENTREGA${moto ? ' · ' + moto : ''}` : 'RETIRADA / BALCÃO');
+  if (sale.delivery) L.push(`Taxa de entrega: ${formatBRL(sale.deliveryCostCents ?? 0)}`);
   if (sale.customer) L.push(`Cliente: ${sale.customer}`);
   L.push('--------------------------------', ...sale.items.map((i) => `${i.qty}x ${i.name}`));
   if (sale.notes) L.push('--------------------------------', `OBS: ${sale.notes}`);
@@ -28,7 +29,7 @@ export const comandaHtml = (sale) => {
     ${sale.customer ? html`<div class="comanda__meta">Cliente: <strong>${sale.customer}</strong></div>` : ''}
     <ul class="comanda__items">${sale.items.map((i) => html`<li><strong>${i.qty}×</strong> ${i.name}</li>`)}</ul>
     ${sale.notes ? html`<div class="comanda__obs"><strong>OBS:</strong> ${sale.notes}</div>` : ''}
-    <div class="comanda__meta">Pagamento: ${sale.paymentMethod}</div></div>`;
+    ${sale.delivery ? html`<div class="comanda__meta">Taxa de entrega: <strong>${formatBRL(sale.deliveryCostCents ?? 0)}</strong></div>` : ''}<div class="comanda__meta">Pagamento: ${sale.paymentMethod}</div></div>`;
 };
 export function printComanda(sale) {
   const el = document.createElement('div'); el.id = 'comanda-print'; el.innerHTML = String(comandaHtml(sale)); document.body.append(el);

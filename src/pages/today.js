@@ -11,26 +11,28 @@ import { PAYMENT_METHODS } from '../data/demo.js';
 import { formatBRL, parseBRL } from '../lib/money.js';
 import { toISODate, toISODateTime, addDays, dayOf, formatDate } from '../lib/dates.js';
 
-const cart = { tab: 'novo', customer: '', notes: '', search: '', last: null, bizId: '', qty: {}, channelId: '', payment: 'Pix', delivery: true, motoboyId: '', discount: '', pending: false };
+const cart = { dfee: '', tab: 'novo', customer: '', notes: '', search: '', last: null, bizId: '', qty: {}, channelId: '', payment: 'Pix', delivery: true, motoboyId: '', discount: '', pending: false };
 const todayISO = () => toISODate(new Date());
 const motoboys = (b) => opsOf(b).staff.filter((p) => p.kind === 'motoboy');
 const canDeliver = (b) => opsOf(b).motoboyPerDeliveryCents > 0 || motoboys(b).length > 0;
 
 function ensureCart(b) {
   const channels = state.db.channels.filter((c) => c.businessId === b.id && c.active);
-  if (cart.bizId !== b.id) { Object.assign(cart, { tab: 'novo', customer: '', notes: '', bizId: b.id, search: '', last: null, qty: {}, payment: 'Pix', discount: '', pending: false, motoboyId: '', channelId: channels[0]?.id ?? '' }); cart.delivery = canDeliver(b) && channels[0]?.key !== 'retirada'; }
+  if (cart.bizId !== b.id) { Object.assign(cart, { dfee: '', tab: 'novo', customer: '', notes: '', bizId: b.id, search: '', last: null, qty: {}, payment: 'Pix', discount: '', pending: false, motoboyId: '', channelId: channels[0]?.id ?? '' }); cart.delivery = canDeliver(b) && channels[0]?.key !== 'retirada'; }
   if (!channels.some((c) => c.id === cart.channelId)) cart.channelId = channels[0]?.id ?? '';
   return channels;
 }
 const cartItems = (b) => Object.entries(cart.qty).filter(([, q]) => q > 0).map(([id, qty]) => { const p = state.db.products.find((x) => x.id === id); return { p, qty }; }).filter((x) => x.p && x.p.businessId === b.id);
 
 /* ---------- carrinho e prévia ---------- */
+const fmtC = (c) => (c / 100).toFixed(2).replace('.', ',');
+const feeOf = (b) => { if (cart.dfee === '') return opsOf(b).motoboyPerDeliveryCents; const v = parseBRL(cart.dfee); return v === null ? opsOf(b).motoboyPerDeliveryCents : v; };
 function cartHtml(b, channels) {
   const items = cartItems(b); const ch = channels.find((c) => c.id === cart.channelId);
   const gross = items.reduce((s, { p, qty }) => s + p.priceCents * qty, 0); const dRaw = cart.discount ? parseBRL(cart.discount) : 0; const disc = dRaw === null ? 0 : Math.min(dRaw, gross);
   const fs = ch ? makeFeeSnapshot({ grossCents: gross, discountCents: disc, fees: ch.fees }) : null;
   let cogs = 0, unknown = false; for (const { p, qty } of items) { const c = currentCost(p).costCents; if (c === null) unknown = true; else cogs += c * qty; }
-  const moto = cart.delivery && canDeliver(b) ? opsOf(b).motoboyPerDeliveryCents : 0; const fees = fs?.amounts.total ?? 0;
+  const moto = cart.delivery && canDeliver(b) ? feeOf(b) : 0; const fees = fs?.amounts.total ?? 0;
   const result = gross - disc - fees - cogs - moto;
   return html`<h2 class="card__title">Pedido atual</h2>
     ${items.length ? html`<div class="list">${items.map(({ p, qty }) => html`<div class="list__row"><span>${qty}× ${p.name}<span class="sub">${formatBRL(p.priceCents)} cada</span></span><span class="row"><button type="button" class="btn btn--sm" data-action="hoje-sub" data-id="${p.id}" aria-label="Tirar um ${p.name}">−</button><button type="button" class="btn btn--sm" data-action="hoje-add" data-id="${p.id}" aria-label="Adicionar um ${p.name}">+</button></span></div>`)}</div>`
@@ -41,8 +43,9 @@ function cartHtml(b, channels) {
         <div class="field"><label for="h-pay">Pagamento</label><select class="select" id="h-pay" data-live="hoje-ctl">${PAYMENT_METHODS.map((m) => html`<option ${m === cart.payment ? raw('selected') : ''}>${m}</option>`)}</select></div></div>
       <div class="field"><label for="h-cust">Cliente (opcional)</label><input class="input" id="h-cust" value="${cart.customer}" placeholder="Nome do cliente" data-live-input="hoje-note"></div>
       <div class="field"><label for="h-notes">Observações do pedido</label><input class="input" id="h-notes" value="${cart.notes}" placeholder="Ex.: sem cebola, troco para 50" data-live-input="hoje-note"></div>
-      ${canDeliver(b) ? html`<div class="form-grid form-grid--2"><label class="check"><input type="checkbox" id="h-del" ${cart.delivery ? raw('checked') : ''} data-live="hoje-ctl"><span>Entrega com motoboy (${formatBRL(opsOf(b).motoboyPerDeliveryCents)})</span></label>
+      ${canDeliver(b) ? html`<div class="form-grid form-grid--2"><label class="check"><input type="checkbox" id="h-del" ${cart.delivery ? raw('checked') : ''} data-live="hoje-ctl"><span>Entrega com motoboy</span></label>
         ${cart.delivery && motoboys(b).length ? html`<div class="field"><label for="h-moto">Quem entregou</label><select class="select" id="h-moto" data-live="hoje-ctl"><option value="">Não informado</option>${motoboys(b).map((p) => html`<option value="${p.id}" ${p.id === cart.motoboyId ? raw('selected') : ''}>${p.name ?? p.role}</option>`)}</select></div>` : ''}</div>` : ''}
+      ${cart.delivery && canDeliver(b) ? html`<div class="field"><label for="h-dfee">Valor da entrega (R$)</label><input class="input" id="h-dfee" inputmode="decimal" value="${cart.dfee === '' ? fmtC(opsOf(b).motoboyPerDeliveryCents) : cart.dfee}" placeholder="0,00" data-live="hoje-ctl"><span class="field__hint">Pré-preenchido com o valor padrão. Mude se este pedido tiver outro valor.</span></div>` : ''}
       <div class="form-grid form-grid--2"><div class="field"><label for="h-disc">Desconto (opcional)</label><div class="input-affix"><span>R$</span><input class="input" id="h-disc" inputmode="decimal" value="${cart.discount}" placeholder="0,00" data-live="hoje-ctl"></div></div>
         <label class="check"><input type="checkbox" id="h-pend" ${cart.pending ? raw('checked') : ''} data-live="hoje-ctl"><span>Ainda não recebi (a receber)</span></label></div></div>
     ${items.length && ch ? html`<div class="preview mt-3"><div class="list"><div class="list__row total"><span>Total do pedido</span>${money(gross - disc)}</div>
@@ -117,7 +120,7 @@ lives['hoje-ctl'] = (el) => {
   const prevCh = cart.channelId; cart.channelId = g('h-ch')?.value ?? cart.channelId; cart.payment = g('h-pay')?.value ?? cart.payment;
   if (cart.channelId !== prevCh) cart.delivery = canDeliver(b) && state.db.channels.find((c) => c.id === cart.channelId)?.key !== 'retirada';
   else if (g('h-del')) cart.delivery = g('h-del').checked;
-  cart.motoboyId = g('h-moto')?.value ?? cart.motoboyId; cart.discount = g('h-disc')?.value.trim() ?? cart.discount;
+  cart.motoboyId = g('h-moto')?.value ?? cart.motoboyId; if (g('h-dfee')) cart.dfee = g('h-dfee').value.trim(); cart.discount = g('h-disc')?.value.trim() ?? cart.discount;
   if (el.id === 'h-pay') cart.pending = cart.payment === 'Pago no aplicativo'; else if (g('h-pend')) cart.pending = g('h-pend').checked;
   refreshCart();
 };
@@ -126,8 +129,8 @@ actions['hoje-submit'] = () => {
   const gross = items.reduce((s, { p, qty }) => s + p.priceCents * qty, 0); const disc = cart.discount ? parseBRL(cart.discount) : 0;
   if (disc === null || disc > gross) { toast('Confira o desconto: ele não pode passar do total do pedido.', 'error'); return; }
   const day = todayISO();
-  const sale = saveSale({ businessId: b.id, at: toISODateTime(new Date()), channelId: cart.channelId, paymentMethod: cart.payment, items: items.map(({ p, qty }) => ({ productId: p.id, qty, unitPriceCents: p.priceCents })), discountCents: disc, notes: cart.notes.trim(), customer: cart.customer.trim(), stage: 'fazer', delivery: cart.delivery && canDeliver(b), motoboyId: cart.motoboyId,
+  const sale = saveSale({ businessId: b.id, at: toISODateTime(new Date()), channelId: cart.channelId, paymentMethod: cart.payment, items: items.map(({ p, qty }) => ({ productId: p.id, qty, unitPriceCents: p.priceCents })), discountCents: disc, notes: cart.notes.trim(), customer: cart.customer.trim(), stage: 'fazer', delivery: cart.delivery && canDeliver(b), deliveryCostCents: feeOf(b), motoboyId: cart.motoboyId,
     receipt: cart.pending ? { status: 'pending', expectedOn: addDays(day, 1) } : { status: 'received', receivedOn: day } });
-  cart.qty = {}; cart.discount = ''; cart.customer = ''; cart.notes = ''; cart.pending = cart.payment === 'Pago no aplicativo';
+  cart.qty = {}; cart.discount = ''; cart.dfee = ''; cart.customer = ''; cart.notes = ''; cart.pending = cart.payment === 'Pago no aplicativo';
   cart.last = sale.id; toast(`Pedido #${sale.number} registrado nesta demonstração.`); emit(); window.scrollTo({ top: 0 }); openComanda(sale);
 };

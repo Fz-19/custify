@@ -91,7 +91,7 @@ export function saveSale(input, { id = null, recalc = false } = {}) {
   const bizOps = opsOf(db.businesses.find((b) => b.id === (existing?.businessId ?? input.businessId)));
   const delivery = !!input.delivery;
   const motoboyId = delivery ? (input.motoboyId || null) : null;
-  const deliveryCostCents = !delivery ? 0 : existing && !recalc && !!existing.delivery === delivery ? (existing.deliveryCostCents ?? 0) : bizOps.motoboyPerDeliveryCents;
+  const deliveryCostCents = !delivery ? 0 : input.deliveryCostCents != null ? input.deliveryCostCents : existing && !recalc && !!existing.delivery === delivery ? (existing.deliveryCostCents ?? 0) : bizOps.motoboyPerDeliveryCents;
   if (!existing) {
     const biz = input.businessId; db.seq[biz] = (db.seq[biz] ?? 0) + 1;
     const sale = { id: uid('s'), businessId: biz, number: db.seq[biz], at: input.at, stage: input.stage ?? 'concluido', customer: input.customer ?? '', channelId: input.channelId, paymentMethod: input.paymentMethod, status: 'completed', items, discountCents: input.discountCents, feesSnapshot, delivery, deliveryCostCents, motoboyId, receipt: input.receipt, notes: input.notes ?? '', createdAt: toISODateTime(new Date()), updatedAt: toISODateTime(new Date()), version: 1 };
