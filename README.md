@@ -2,8 +2,6 @@
 
 > ⚠️ **Isto é uma demonstração.** Não há login real, banco de dados, sincronização, cobrança nem integração com iFood ou outras plataformas. Os números são fictícios. **Não use dados reais e não publique como produto pronto.**
 
-- **Pedidos:** comanda (imprimir ou anotar sem impressora) e quadro de andamento (a fazer, pronto, aguardando entrega, em entrega).
-
 ## Como abrir (sem ser programador)
 1. Instale o **Node.js** (versão 20 ou mais nova): <https://nodejs.org> (botão "LTS").
 2. **Windows:** dê dois cliques em `iniciar-windows.bat`. **Mac:** dê dois cliques em `iniciar-mac.command`.

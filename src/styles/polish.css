@@ -1,0 +1,89 @@
+/* CUSTIFY — acabamento visual. Direção "livro-caixa": uma faixa de números em azul-marinho, o resto plano e silencioso.
+   Carregado depois dos demais; só refina, não muda estrutura. */
+:root { --bg: #f1f3f7; --line: #e3e7ee; --r-md: 14px; --shadow-1: none; --shadow-2: 0 18px 44px rgba(7,20,38,.18); }
+body { background: var(--bg); letter-spacing: -.003em; -webkit-font-smoothing: antialiased; }
+
+/* Títulos: mais peso, espaçamento fechado, hierarquia clara */
+.page-head h1 { font-size: 1.625rem; font-weight: 700; letter-spacing: -.028em; line-height: 1.15; }
+@media (min-width: 720px) { .page-head h1 { font-size: 2rem; } }
+.page-head p { font-size: var(--fs-md); }
+.card__title { font-weight: 700; letter-spacing: -.015em; }
+
+/* Superfícies: borda fina, sem sombra; sombra só em coisas que flutuam */
+.card, .kpi--plain, .order, .tile { box-shadow: none; }
+.card { border-color: var(--line); }
+dialog, .menu { box-shadow: var(--shadow-2); }
+dialog::backdrop { background: rgba(7,20,38,.55); backdrop-filter: blur(2px); }
+
+/* Faixa de números: um painel azul-marinho com divisórias, em vez de quatro blocos coloridos */
+.grid--kpi { gap: 0; background: linear-gradient(120deg, var(--navy-900) 0%, var(--navy-700) 100%); border-radius: 18px; overflow: hidden; color: #fff; }
+.grid--kpi > .kpi { background: transparent; border: 0; border-radius: 0; box-shadow: none; color: #fff; min-height: 0; padding: 18px 20px; gap: 4px; }
+.grid--kpi > .kpi:nth-child(even) { border-left: 1px solid rgba(255,255,255,.1); }
+.grid--kpi > .kpi:nth-child(n+3) { border-top: 1px solid rgba(255,255,255,.1); }
+.grid--kpi > .kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.grid--kpi .kpi__label { color: var(--blue-200); font-weight: 500; opacity: 1; }
+.grid--kpi .kpi__label .icon { color: var(--blue-300); }
+.grid--kpi .kpi__value { font-weight: 700; letter-spacing: -.035em; font-size: clamp(1.45rem, 5.4vw, 2.1rem); margin-top: 2px; }
+.grid--kpi .kpi--red .kpi__value { color: var(--cream-300); }
+.grid--kpi .kpi__foot, .grid--kpi .kpi__hint { color: #9fb6d1; font-weight: 500; }
+.grid--kpi .up { color: #7fe0b4; } .grid--kpi .down { color: #ffb4a6; }
+.grid--kpi .kpi--alert .kpi__value { color: #ffb4a6; }
+@media (min-width: 1024px) {
+  .grid--kpi { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0; }
+  .grid--kpi > .kpi, .grid--kpi > .kpi:nth-child(n) { border: 0; padding: 22px 26px; }
+  .grid--kpi > .kpi + .kpi { border-left: 1px solid rgba(255,255,255,.1); }
+}
+
+/* Rótulos em frase normal (sem CAIXA ALTA) */
+.table th { text-transform: none; letter-spacing: 0; font-size: var(--fs-sm); font-weight: 600; background: transparent; border-bottom: 1px solid var(--line); }
+.tile-cat { text-transform: none; letter-spacing: 0; font-size: var(--fs-md); color: var(--text); }
+.nav__label { text-transform: none; letter-spacing: 0; font-size: var(--fs-xs); font-weight: 600; color: #6f87a4; }
+.table tfoot td { background: transparent; }
+.table tbody tr.is-click:hover { background: var(--gray-50); }
+
+/* Menu lateral: item ativo discreto */
+.nav a { border-radius: 9px; }
+.nav a[aria-current='page'] { background: rgba(126,177,232,.16); color: #fff; box-shadow: none; }
+.nav a[aria-current='page'] .icon { color: var(--blue-300); }
+.plan-chip { border-color: rgba(126,177,232,.22); }
+
+/* Barra do topo e aviso de demonstração mais discretos */
+.topbar { background: rgba(255,255,255,.88); backdrop-filter: blur(10px) saturate(1.4); }
+.banner--demo { padding: 7px 12px; font-size: var(--fs-xs); border-radius: 10px; background: var(--cream-200); border-color: var(--cream-400); }
+.banner { border-radius: 12px; }
+
+/* Botões */
+.btn { font-weight: 600; letter-spacing: -.005em; transition: background .15s, border-color .15s, transform .1s; }
+.btn:active { transform: translateY(1px); }
+.btn--primary { background: var(--navy-900); border-color: var(--navy-900); }
+.btn--primary:hover { background: var(--navy-700); border-color: var(--navy-700); }
+.tab[aria-selected='true'] { border-bottom-color: var(--navy-900); color: var(--navy-900); }
+.badge { font-weight: 600; }
+
+/* Pedidos: produtos e quadro */
+.tile { border-radius: 12px; min-height: 92px; justify-content: space-between; transition: border-color .15s, background .15s; }
+.tile strong { font-weight: 600; font-size: var(--fs-md); line-height: 1.25; }
+.tile span:not(.tile__qty) { font-weight: 700; color: var(--navy-700); font-variant-numeric: tabular-nums; }
+.tile--on { background: var(--blue-50); border-color: var(--blue-600); }
+.board__col { background: transparent; padding: 0; gap: 10px; }
+.board__col h3 { padding: 10px 12px; background: #fff; border: 1px solid var(--line); border-radius: 12px; border-top: 3px solid var(--blue-300); font-size: var(--fs-md); }
+.board__col:nth-child(1) h3 { border-top-color: var(--red-500); }
+.board__col:nth-child(2) h3 { border-top-color: var(--green-600); }
+.board__col:nth-child(3) h3 { border-top-color: var(--cream-400); }
+.order { border-radius: 12px; }
+.cartbar { box-shadow: 0 -8px 24px rgba(7,20,38,.12); }
+
+/* Comanda: papel de cozinha */
+.comanda { border-radius: 6px; background: #fff; }
+
+/* Entrada: fundo com a malha do livro-caixa, botão do Google neutro, slogan sem palavra destacada */
+.auth__brand { background-image: linear-gradient(rgba(126,177,232,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(126,177,232,.06) 1px, transparent 1px), linear-gradient(180deg, var(--navy-800), var(--navy-900)); background-size: 44px 44px, 44px 44px, auto; }
+.auth__brand::after { display: none !important; }
+.auth__tagline { font-weight: 700; letter-spacing: -.03em; }
+.auth__tagline em { display: block; color: var(--blue-300); }
+.btn--google { background: #fff; color: var(--navy-900); border-color: var(--gray-300); }
+.btn--google:hover { background: var(--gray-50); border-color: var(--gray-400); }
+.auth__panel { border-radius: 28px 28px 0 0; }
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+@media (min-width: 900px) { .auth__panel { border-radius: 0; } }
+.auth__tagline em { display: inline; }
